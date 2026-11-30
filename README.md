@@ -1,5 +1,7 @@
 # `laplaceliu/tycho_ui`
 
+> Part of the [Tycho](https://github.com/tycho-mbt/tycho) graphics stack — mounted there as the `ui/` submodule.
+
 Flutter-inspired pure-MoonBit declarative UI framework built on `laplaceliu/tycho_2d`, `laplaceliu/tycho`, and `laplaceliu/tycho_math`.
 
 ## Highlights
