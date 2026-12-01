@@ -2,9 +2,9 @@
 package "laplaceliu/tycho_ui"
 
 import {
-  "laplaceliu/tycho",
+  "laplaceliu/tycho/plat",
+  "laplaceliu/tycho/rhi",
   "laplaceliu/tycho_2d",
-  "laplaceliu/tycho_window",
   "moonbitlang/core/debug",
 }
 
@@ -81,7 +81,7 @@ pub fn lerp_rrect(@tycho_2d.RRect, @tycho_2d.RRect, Float) -> @tycho_2d.RRect
 
 pub fn list_view_builder(key? : Key, Int32, Float, ScrollController, (BuildContext, Int32) -> Widget) -> Widget
 
-pub fn mouse_region(key? : Key, on_enter? : () -> Unit, on_exit? : () -> Unit, on_hover? : (@tycho_2d.Point) -> Unit, cursor? : @tycho_window.CursorShape, Widget) -> Widget
+pub fn mouse_region(key? : Key, on_enter? : () -> Unit, on_exit? : () -> Unit, on_hover? : (@tycho_2d.Point) -> Unit, cursor? : @plat.CursorShape, Widget) -> Widget
 
 pub fn navigator(key? : Key, NavigatorController) -> Widget
 
@@ -169,7 +169,7 @@ pub fn AnimationController::new(initial? : Float, duration_sec? : Double, curve?
 pub fn AnimationController::tick(Self, Double) -> Bool
 
 pub struct AppRunner {
-  dev : @tycho.Device
+  dev : @rhi.Device
   renderer : @tycho_2d.Renderer2D
   tree : UiTree
   arena : GestureArena
@@ -180,9 +180,9 @@ pub struct AppRunner {
 pub fn AppRunner::add_animation(Self, AnimationController) -> Unit
 pub fn AppRunner::destroy(Self) -> Unit
 pub fn AppRunner::has_active_animations(Self) -> Bool
-pub fn AppRunner::new(@tycho.Device, Widget, theme? : ThemeData, clear_color? : @tycho_2d.Color) -> Self raise @tycho.RhiError
+pub fn AppRunner::new(@rhi.Device, Widget, theme? : ThemeData, clear_color? : @tycho_2d.Color) -> Self raise @rhi.RhiError
 pub fn AppRunner::pump_frame(Self, Float, Float, dt_sec? : Double) -> @tycho_2d.DisplayList
-pub fn AppRunner::run_window(Self, String, Int32, Int32, dirty_driven? : Bool) -> Unit raise @tycho.RhiError
+pub fn AppRunner::run_window(Self, String, Int32, Int32, dirty_driven? : Bool) -> Unit raise @rhi.RhiError
 pub fn AppRunner::set_inspector(Self, Bool) -> Unit
 pub fn AppRunner::stats(Self) -> FrameStats
 
@@ -351,7 +351,7 @@ pub(all) struct FrameStats {
 pub struct GestureArena {
   // private fields
 }
-pub fn GestureArena::desired_cursor(Self) -> @tycho_window.CursorShape
+pub fn GestureArena::desired_cursor(Self) -> @plat.CursorShape
 pub fn GestureArena::handle_down(Self, Int32, @tycho_2d.Point, Array[HitTestEntry]) -> Unit
 pub fn GestureArena::handle_move(Self, Int32, @tycho_2d.Point) -> Unit
 pub fn GestureArena::handle_scroll(Self, Array[HitTestEntry], Float, Float) -> Unit
@@ -369,7 +369,7 @@ pub(all) struct GestureCallbacks {
   on_mouse_enter : (() -> Unit)?
   on_mouse_exit : (() -> Unit)?
   on_hover : ((@tycho_2d.Point) -> Unit)?
-  cursor : @tycho_window.CursorShape?
+  cursor : @plat.CursorShape?
 }
 pub fn GestureCallbacks::empty() -> Self
 
@@ -630,9 +630,9 @@ pub fn WidgetTester::element_count(Self) -> Int32
 pub fn WidgetTester::move_mouse(Self, Float, Float) -> Unit
 pub fn WidgetTester::new(Widget, width? : Float, height? : Float, theme? : ThemeData) -> Self
 pub fn WidgetTester::pump_frame(Self) -> @tycho_2d.DisplayList
-pub fn WidgetTester::render_to_texture(Self, @tycho_2d.Renderer2D, @tycho.Texture, clear_color? : @tycho_2d.Color) -> Unit raise @tycho.RhiError
+pub fn WidgetTester::render_to_texture(Self, @tycho_2d.Renderer2D, @rhi.Texture, clear_color? : @tycho_2d.Color) -> Unit raise @rhi.RhiError
 pub fn WidgetTester::scroll(Self, Float, Float, Float, Float) -> Unit
-pub fn WidgetTester::send_key(Self, @tycho_window.KeyCode, shift? : Bool, ctrl? : Bool) -> Unit
+pub fn WidgetTester::send_key(Self, @plat.KeyCode, shift? : Bool, ctrl? : Bool) -> Unit
 pub fn WidgetTester::send_text(Self, String) -> Unit
 pub fn WidgetTester::tap(Self, Float, Float) -> Unit
 

@@ -269,7 +269,7 @@ pub fn slider(
     let usable = @tmath.max_f((1.0 : Float), width - knob_r * (2.0 : Float))
     let kx = v * usable
     mouse_region(
-      cursor=@tycho.CursorShape::Pointer,
+      cursor=@plat.CursorShape::Pointer,
       gesture_detector(
         on_drag_start=fn(pos) {
           let nv = @tmath.clamp_f((pos.x - knob_r) / usable, (0.0 : Float), (1.0 : Float))
@@ -679,7 +679,7 @@ pub fn text_button(
     mouse_region(
       on_enter=fn() { hovered.set(true) },
       on_exit=fn() { hovered.set(false) },
-      cursor=@tycho.CursorShape::Pointer,
+      cursor=@plat.CursorShape::Pointer,
       gesture_detector(
         on_tap=on_pressed,
         container(
@@ -711,7 +711,7 @@ pub fn icon_button(
     mouse_region(
       on_enter=fn() { hovered.set(true) },
       on_exit=fn() { hovered.set(false) },
-      cursor=@tycho.CursorShape::Pointer,
+      cursor=@plat.CursorShape::Pointer,
       gesture_detector(
         on_tap=on_pressed,
         container(
@@ -938,7 +938,7 @@ pub fn scrollbar(
     let thumb = mouse_region(
       on_enter=fn() { hovered.set(true) },
       on_exit=fn() { hovered.set(false) },
-      cursor=@tycho.CursorShape::Pointer,
+      cursor=@plat.CursorShape::Pointer,
       gesture_detector(
         on_drag_update=fn(_p, delta) {
           let scale = max_e / track_avail
@@ -1104,7 +1104,7 @@ fn build_menu_card(
     }
     rows.push(
       mouse_region(
-        cursor=@tycho.CursorShape::Pointer,
+        cursor=@plat.CursorShape::Pointer,
         gesture_detector(
           on_tap=fn() {
             on_dismiss()

@@ -2,24 +2,24 @@
 
 fn route_key_to_text_ctrl(
   tree : UiTree,
-  key : @tycho.KeyCode,
-  mods : @tycho.Modifiers,
-  sc : @tycho.Swapchain?,
+  key : @plat.KeyCode,
+  mods : @plat.Modifiers,
+  sc : @rhi.Swapchain?,
 ) -> Bool {
   let shift = mods.shift
   let ctrl = mods.ctrl
-  if key == @tycho.KeyCode::Tab {
+  if key == @plat.KeyCode::Tab {
     tree.cycle_text_focus(shift)
     return true
   }
   match tree.focused_text_controller() {
     Some(tc) => {
       if ctrl {
-        if key == @tycho.KeyCode::A {
+        if key == @plat.KeyCode::A {
           tc.select_all()
           return true
         }
-        if key == @tycho.KeyCode::C {
+        if key == @plat.KeyCode::C {
           let sel = tc.selected_text()
           if sel != "" {
             match sc {
@@ -29,7 +29,7 @@ fn route_key_to_text_ctrl(
           }
           return true
         }
-        if key == @tycho.KeyCode::X {
+        if key == @plat.KeyCode::X {
           let sel = tc.selected_text()
           if sel != "" {
             match sc {
@@ -40,47 +40,47 @@ fn route_key_to_text_ctrl(
           }
           return true
         }
-        if key == @tycho.KeyCode::V {
+        if key == @plat.KeyCode::V {
           match sc {
             Some(s) => tc.insert_text(s.clipboard_text())
             None => ()
           }
           return true
         }
-        if key == @tycho.KeyCode::Z {
+        if key == @plat.KeyCode::Z {
           if shift { tc.redo() } else { tc.undo() }
           return true
         }
-        if key == @tycho.KeyCode::Y {
+        if key == @plat.KeyCode::Y {
           tc.redo()
           return true
         }
       }
-      if key == @tycho.KeyCode::Backspace {
+      if key == @plat.KeyCode::Backspace {
         tc.backspace()
         return true
       }
-      if key == @tycho.KeyCode::Delete {
+      if key == @plat.KeyCode::Delete {
         tc.delete_forward()
         return true
       }
-      if key == @tycho.KeyCode::Left {
+      if key == @plat.KeyCode::Left {
         tc.move_left(select=shift)
         return true
       }
-      if key == @tycho.KeyCode::Right {
+      if key == @plat.KeyCode::Right {
         tc.move_right(select=shift)
         return true
       }
-      if key == @tycho.KeyCode::Home {
+      if key == @plat.KeyCode::Home {
         tc.move_home(select=shift)
         return true
       }
-      if key == @tycho.KeyCode::End {
+      if key == @plat.KeyCode::End {
         tc.move_end(select=shift)
         return true
       }
-      if key == @tycho.KeyCode::Return && tc.multiline {
+      if key == @plat.KeyCode::Return && tc.multiline {
         tc.insert_char('\n')
         return true
       }
@@ -92,7 +92,7 @@ fn route_key_to_text_ctrl(
 
 ///|
 pub struct AppRunner {
-  dev : @tycho.Device
+  dev : @rhi.Device
   renderer : @g2d.Renderer2D
   tree : UiTree
   arena : GestureArena
@@ -105,11 +105,11 @@ pub struct AppRunner {
 
 ///|
 pub fn AppRunner::new(
-  dev : @tycho.Device,
+  dev : @rhi.Device,
   root : Widget,
   theme? : ThemeData = ThemeData::dark(),
   clear_color? : @g2d.Color = ColorScheme::dark().background,
-) -> AppRunner raise @tycho.RhiError {
+) -> AppRunner raise @rhi.RhiError {
   let renderer = @g2d.Renderer2D::new(dev)
   let tree = UiTree::new(theme~)
   tree.mount_root(root)
@@ -159,15 +159,15 @@ pub fn AppRunner::pump_frame(
     let _ = c.tick(dt_sec)
   }
   let _ = tick_implicit_animations(dt_sec)
-  let t0 = @tycho.Swapchain::time()
+  let t0 = @rhi.Swapchain::time()
   self.tree.flush_builds()
-  let t1 = @tycho.Swapchain::time()
+  let t1 = @rhi.Swapchain::time()
   self.tree.layout_root(width, height)
   if self.tree.sync_list_viewports() {
     self.tree.flush_builds()
     self.tree.layout_root(width, height)
   }
-  let t2 = @tycho.Swapchain::time()
+  let t2 = @rhi.Swapchain::time()
   let base_dl = self.tree.build_display_list()
   let dl = if self.inspector_enabled {
     let c = @g2d.Canvas::new()
@@ -177,7 +177,7 @@ pub fn AppRunner::pump_frame(
   } else {
     base_dl
   }
-  let t3 = @tycho.Swapchain::time()
+  let t3 = @rhi.Swapchain::time()
   self.last_stats = {
     build_ms: (t1 - t0) * 1000.0,
     layout_ms: (t2 - t1) * 1000.0,
@@ -206,15 +206,15 @@ pub fn AppRunner::run_window(
   width : Int,
   height : Int,
   dirty_driven? : Bool = true,
-) -> Unit raise @tycho.RhiError {
+) -> Unit raise @rhi.RhiError {
   let sc = self.dev.create_swapchain_desc(
-    @tycho.SwapchainDesc::new(
+    @rhi.SwapchainDesc::new(
       title,
       width,
       height,
       depth=true,
-      depth_format=@tycho.TextureFormat::Depth24Stencil8,
-      clear_color=@tycho.ClearColor::rgba(
+      depth_format=@rhi.TextureFormat::Depth24Stencil8,
+      clear_color=@rhi.ClearColor::rgba(
         self.clear_color.r,
         self.clear_color.g,
         self.clear_color.b,
@@ -222,13 +222,13 @@ pub fn AppRunner::run_window(
       ),
     ),
   )
-  let mut prev_t = @tycho.Swapchain::time()
+  let mut prev_t = @rhi.Swapchain::time()
   let mut quit = false
   let mut needs_render = true
   let mut prev_w = sc.width()
   let mut prev_h = sc.height()
   while !quit && !sc.should_close() {
-    let now_t = @tycho.Swapchain::time()
+    let now_t = @rhi.Swapchain::time()
     let dt = if now_t > prev_t { now_t - prev_t } else { 0.016 }
     prev_t = now_t
     match self.tree.focused_text_controller() {
@@ -255,9 +255,9 @@ pub fn AppRunner::run_window(
     for ev in sc.poll_events() {
       needs_render = true
       match ev {
-        @tycho.Event::CloseRequested => quit = true
-        @tycho.Event::KeyDown(k, mods) => {
-          if k == @tycho.KeyCode::Escape {
+        @plat.Event::CloseRequested => quit = true
+        @plat.Event::KeyDown(k, mods) => {
+          if k == @plat.KeyCode::Escape {
             if !self.tree.focus.dispatch_key(k.to_keysym(), mods.bits()) {
               quit = true
             }
@@ -265,20 +265,20 @@ pub fn AppRunner::run_window(
             let _ = route_key_to_text_ctrl(self.tree, k, mods, Some(sc))
           }
         }
-        @tycho.Event::TextInput(txt) =>
+        @plat.Event::TextInput(txt) =>
           match self.tree.focused_text_controller() {
             Some(tc) => tc.insert_text(txt)
             None => ()
           }
-        @tycho.Event::KeyUp(_k, _mods) => ()
-        @tycho.Event::MouseMove(x, y) => {
+        @plat.Event::KeyUp(_k, _mods) => ()
+        @plat.Event::MouseMove(x, y) => {
           let p = @g2d.Point::new(
             Float::from_int(x) * inv_dpr,
             Float::from_int(y) * inv_dpr,
           )
           self.arena.handle_move(0, p)
         }
-        @tycho.Event::MouseDown(_btn, x, y) => {
+        @plat.Event::MouseDown(_btn, x, y) => {
           let p = @g2d.Point::new(
             Float::from_int(x) * inv_dpr,
             Float::from_int(y) * inv_dpr,
@@ -287,7 +287,7 @@ pub fn AppRunner::run_window(
           self.tree.clear_text_focus_except(None)
           self.arena.handle_down(0, p, hits)
         }
-        @tycho.Event::MouseUp(_btn, x, y) => {
+        @plat.Event::MouseUp(_btn, x, y) => {
           let p = @g2d.Point::new(
             Float::from_int(x) * inv_dpr,
             Float::from_int(y) * inv_dpr,
@@ -295,7 +295,7 @@ pub fn AppRunner::run_window(
           let hits = self.tree.hit_test(p)
           self.arena.handle_up(0, p, hits.length() > 0)
         }
-        @tycho.Event::MouseScroll(dx, dy) => {
+        @plat.Event::MouseScroll(dx, dy) => {
           let hits = self.tree.hit_test(cur_pos)
           self.arena.handle_scroll(hits, Float::from_int(dx), Float::from_int(dy))
         }
@@ -322,18 +322,18 @@ pub fn AppRunner::run_window(
         scaled_canvas.scale(dpr, dpr)
       }
       scaled_canvas.draw_display_list(dl)
-      let g0 = @tycho.Swapchain::time()
+      let g0 = @rhi.Swapchain::time()
       self.renderer.render_swapchain(
         sc,
         scaled_canvas.finish(),
         clear_color=self.clear_color,
         dl_size=(cur_w, cur_h),
       )
-      let g1 = @tycho.Swapchain::time()
+      let g1 = @rhi.Swapchain::time()
       self.last_gpu_ms = (g1 - g0) * 1000.0
       needs_render = sc.width() != cur_w || sc.height() != cur_h
     } else {
-      @tycho.Swapchain::wait_events(timeout_ms=4)
+      @rhi.Swapchain::wait_events(4)
     }
   }
   sc.destroy()
@@ -414,11 +414,11 @@ pub fn WidgetTester::scroll(
 ///|
 pub fn WidgetTester::send_key(
   self : WidgetTester,
-  key : @tycho.KeyCode,
+  key : @plat.KeyCode,
   shift? : Bool = false,
   ctrl? : Bool = false,
 ) -> Unit {
-  let mods = @tycho.Modifiers::new(shift=shift, ctrl=ctrl)
+  let mods = @plat.Modifiers::new(shift=shift, ctrl=ctrl)
   let _ = route_key_to_text_ctrl(self.tree, key, mods, None)
   let _ = self.pump_frame()
 }
@@ -441,9 +441,9 @@ pub fn WidgetTester::element_count(self : WidgetTester) -> Int {
 pub fn WidgetTester::render_to_texture(
   self : WidgetTester,
   renderer : @g2d.Renderer2D,
-  target : @tycho.Texture,
+  target : @rhi.Texture,
   clear_color? : @g2d.Color = ColorScheme::dark().background,
-) -> Unit raise @tycho.RhiError {
+) -> Unit raise @rhi.RhiError {
   let dl = self.pump_frame()
   renderer.render_offscreen( target,dl, clear_color~)
 }

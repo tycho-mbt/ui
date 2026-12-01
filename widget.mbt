@@ -816,7 +816,7 @@ pub fn mouse_region(
   on_enter? : (() -> Unit),
   on_exit? : (() -> Unit),
   on_hover? : ((@g2d.Point) -> Unit),
-  cursor? : @tycho.CursorShape,
+  cursor? : @plat.CursorShape,
   child : Widget,
 ) -> Widget {
   let cbs : GestureCallbacks = {

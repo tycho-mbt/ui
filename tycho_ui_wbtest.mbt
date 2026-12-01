@@ -128,8 +128,8 @@ test "focus_manager cycles nodes and dispatches shortcuts" {
   fm.prev_focus()
   assert_true(n1.focused.peek())
   let fired = Ref(false)
-  fm.bind_shortcut(@tycho.KeyCode::S.to_keysym(), 4, fn() { fired.val = true })
-  assert_true(fm.dispatch_key(@tycho.KeyCode::S.to_keysym(), 4))
+  fm.bind_shortcut(@plat.KeyCode::S.to_keysym(), 4, fn() { fired.val = true })
+  assert_true(fm.dispatch_key(@plat.KeyCode::S.to_keysym(), 4))
   assert_true(fired.val)
 }
 

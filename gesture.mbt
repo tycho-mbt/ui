@@ -25,7 +25,7 @@ pub(all) struct GestureCallbacks {
   on_mouse_enter : (() -> Unit)?
   on_mouse_exit : (() -> Unit)?
   on_hover : ((@g2d.Point) -> Unit)?
-  cursor : @tycho.CursorShape?
+  cursor : @plat.CursorShape?
 }
 
 ///|
@@ -148,14 +148,14 @@ pub fn GestureArena::update_hover(
 }
 
 ///|
-pub fn GestureArena::desired_cursor(self : GestureArena) -> @tycho.CursorShape {
+pub fn GestureArena::desired_cursor(self : GestureArena) -> @plat.CursorShape {
   for cb in self.hovered_cbs {
     match cb.cursor {
       Some(s) => return s
       None => ()
     }
   }
-  @tycho.CursorShape::Default
+  @plat.CursorShape::Default
 }
 
 ///|

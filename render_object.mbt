@@ -810,12 +810,12 @@ pub fn RenderNode::hit_test(
       }
       let cbs : GestureCallbacks = {
         ..GestureCallbacks::empty(),
-        cursor: Some(@tycho.CursorShape::IBeam),
+        cursor: Some(@plat.CursorShape::IBeam),
         on_tap: Some(fn() {
           ctrl.focused.set(true)
           ctrl.blink_phase = 0.0
           let off = tf_offset(mapped_pos)
-          let now = @tycho.Swapchain::time()
+          let now = @rhi.Swapchain::time()
           if now - ctrl.last_tap_time < 0.35 &&
             (off - ctrl.last_tap_pos).abs() <= 2 {
             ctrl.tap_count = ctrl.tap_count + 1
