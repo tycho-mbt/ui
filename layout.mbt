@@ -28,7 +28,7 @@ pub fn BoxConstraints::new(
 }
 
 ///|
-pub fn BoxConstraints::tight(size : @g2d.Size) -> BoxConstraints {
+pub fn BoxConstraints::tight(size : @t2d.Size) -> BoxConstraints {
   {
     min_width: size.width,
     max_width: size.width,
@@ -38,7 +38,7 @@ pub fn BoxConstraints::tight(size : @g2d.Size) -> BoxConstraints {
 }
 
 ///|
-pub fn BoxConstraints::loose(size : @g2d.Size) -> BoxConstraints {
+pub fn BoxConstraints::loose(size : @t2d.Size) -> BoxConstraints {
   {
     min_width: (0.0 : Float),
     max_width: size.width,
@@ -75,9 +75,9 @@ pub fn BoxConstraints::has_bounded_height(self : BoxConstraints) -> Bool {
 ///|
 pub fn BoxConstraints::constrain(
   self : BoxConstraints,
-  size : @g2d.Size,
-) -> @g2d.Size {
-  @g2d.Size::new(
+  size : @t2d.Size,
+) -> @t2d.Size {
+  @t2d.Size::new(
     @tmath.clamp_f(size.width, self.min_width, self.max_width),
     @tmath.clamp_f(size.height, self.min_height, self.max_height),
   )
@@ -232,12 +232,12 @@ pub fn Alignment::bottom_right() -> Alignment { { x: (1.0 : Float), y: (1.0 : Fl
 ///|
 pub fn Alignment::along_offset(
   self : Alignment,
-  parent : @g2d.Size,
-  child : @g2d.Size,
-) -> @g2d.Point {
+  parent : @t2d.Size,
+  child : @t2d.Size,
+) -> @t2d.Point {
   let dx = (parent.width - child.width) * (0.5 : Float) * (self.x + (1.0 : Float))
   let dy = (parent.height - child.height) * (0.5 : Float) * (self.y + (1.0 : Float))
-  @g2d.Point::new(dx, dy)
+  @t2d.Point::new(dx, dy)
 }
 
 ///|

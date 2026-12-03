@@ -4,32 +4,32 @@
 #derive(Eq, Debug)
 pub(all) struct ColorScheme {
   is_dark : Bool
-  background : @g2d.Color
-  surface : @g2d.Color
-  surface_variant : @g2d.Color
-  primary : @g2d.Color
-  on_primary : @g2d.Color
-  secondary : @g2d.Color
-  text_primary : @g2d.Color
-  text_secondary : @g2d.Color
-  border : @g2d.Color
-  danger : @g2d.Color
+  background : @t2d.Color
+  surface : @t2d.Color
+  surface_variant : @t2d.Color
+  primary : @t2d.Color
+  on_primary : @t2d.Color
+  secondary : @t2d.Color
+  text_primary : @t2d.Color
+  text_secondary : @t2d.Color
+  border : @t2d.Color
+  danger : @t2d.Color
 }
 
 ///|
 pub fn ColorScheme::dark() -> ColorScheme {
   {
     is_dark: true,
-    background: @g2d.Color::from_rgba8(14, 17, 27),
-    surface: @g2d.Color::from_rgba8(24, 30, 48),
-    surface_variant: @g2d.Color::from_rgba8(36, 44, 68),
-    primary: @g2d.Color::from_rgba8(72, 162, 255),
-    on_primary: @g2d.Color::from_rgba8(255, 255, 255),
-    secondary: @g2d.Color::from_rgba8(82, 224, 162),
-    text_primary: @g2d.Color::from_rgba8(236, 242, 255),
-    text_secondary: @g2d.Color::from_rgba8(152, 166, 198),
-    border: @g2d.Color::from_rgba8(54, 66, 98),
-    danger: @g2d.Color::from_rgba8(244, 78, 92),
+    background: @t2d.Color::from_rgba8(14, 17, 27),
+    surface: @t2d.Color::from_rgba8(24, 30, 48),
+    surface_variant: @t2d.Color::from_rgba8(36, 44, 68),
+    primary: @t2d.Color::from_rgba8(72, 162, 255),
+    on_primary: @t2d.Color::from_rgba8(255, 255, 255),
+    secondary: @t2d.Color::from_rgba8(82, 224, 162),
+    text_primary: @t2d.Color::from_rgba8(236, 242, 255),
+    text_secondary: @t2d.Color::from_rgba8(152, 166, 198),
+    border: @t2d.Color::from_rgba8(54, 66, 98),
+    danger: @t2d.Color::from_rgba8(244, 78, 92),
   }
 }
 
@@ -37,30 +37,30 @@ pub fn ColorScheme::dark() -> ColorScheme {
 pub fn ColorScheme::light() -> ColorScheme {
   {
     is_dark: false,
-    background: @g2d.Color::from_rgba8(242, 245, 251),
-    surface: @g2d.Color::from_rgba8(255, 255, 255),
-    surface_variant: @g2d.Color::from_rgba8(229, 235, 247),
-    primary: @g2d.Color::from_rgba8(32, 110, 232),
-    on_primary: @g2d.Color::from_rgba8(255, 255, 255),
-    secondary: @g2d.Color::from_rgba8(16, 168, 114),
-    text_primary: @g2d.Color::from_rgba8(22, 28, 45),
-    text_secondary: @g2d.Color::from_rgba8(96, 108, 134),
-    border: @g2d.Color::from_rgba8(204, 214, 232),
-    danger: @g2d.Color::from_rgba8(216, 48, 66),
+    background: @t2d.Color::from_rgba8(242, 245, 251),
+    surface: @t2d.Color::from_rgba8(255, 255, 255),
+    surface_variant: @t2d.Color::from_rgba8(229, 235, 247),
+    primary: @t2d.Color::from_rgba8(32, 110, 232),
+    on_primary: @t2d.Color::from_rgba8(255, 255, 255),
+    secondary: @t2d.Color::from_rgba8(16, 168, 114),
+    text_primary: @t2d.Color::from_rgba8(22, 28, 45),
+    text_secondary: @t2d.Color::from_rgba8(96, 108, 134),
+    border: @t2d.Color::from_rgba8(204, 214, 232),
+    danger: @t2d.Color::from_rgba8(216, 48, 66),
   }
 }
 
 ///|
 pub(all) struct ThemeData {
   colors : ColorScheme
-  font : @g2d.FontFace
+  font : @t2d.FontFace
   radius_sm : Float
   radius_md : Float
   radius_lg : Float
 }
 
 ///|
-pub fn ThemeData::dark(font? : @g2d.FontFace = @g2d.FontFace::builtin()) -> ThemeData {
+pub fn ThemeData::dark(font? : @t2d.FontFace = @t2d.FontFace::builtin()) -> ThemeData {
   {
     colors: ColorScheme::dark(),
     font,
@@ -71,7 +71,7 @@ pub fn ThemeData::dark(font? : @g2d.FontFace = @g2d.FontFace::builtin()) -> Them
 }
 
 ///|
-pub fn ThemeData::light(font? : @g2d.FontFace = @g2d.FontFace::builtin()) -> ThemeData {
+pub fn ThemeData::light(font? : @t2d.FontFace = @t2d.FontFace::builtin()) -> ThemeData {
   {
     colors: ColorScheme::light(),
     font,

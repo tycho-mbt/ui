@@ -588,22 +588,22 @@ pub fn UiTree::sync_list_viewports(self : UiTree) -> Bool {
 pub fn UiTree::layout_root(self : UiTree, width : Float, height : Float) -> Unit {
   match self.render_root() {
     Some(r) => {
-      let _ = r.layout(BoxConstraints::tight(@g2d.Size::new(width, height)))
+      let _ = r.layout(BoxConstraints::tight(@t2d.Size::new(width, height)))
     }
     None => ()
   }
 }
 
 ///|
-pub fn UiTree::build_display_list(self : UiTree) -> @g2d.DisplayList {
+pub fn UiTree::build_display_list(self : UiTree) -> @t2d.DisplayList {
   match self.render_root() {
     Some(r) => r.build_layer().to_display_list()
-    None => @g2d.Canvas::new().finish()
+    None => @t2d.Canvas::new().finish()
   }
 }
 
 ///|
-pub fn UiTree::hit_test(self : UiTree, pos : @g2d.Point) -> Array[HitTestEntry] {
+pub fn UiTree::hit_test(self : UiTree, pos : @t2d.Point) -> Array[HitTestEntry] {
   let out : Array[HitTestEntry] = []
   match self.render_root() {
     Some(r) => {
@@ -708,7 +708,7 @@ pub fn UiTree::build_semantics_tree(self : UiTree) -> SemanticsNode? {
 ///|
 pub fn UiTree::debug_paint_inspector(
   self : UiTree,
-  canvas : @g2d.Canvas,
+  canvas : @t2d.Canvas,
 ) -> Unit {
   match self.root {
     Some(r) => {

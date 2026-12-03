@@ -16,12 +16,12 @@ priv enum RenderKind {
   ClipRect
   ClipRRect(Float)
   Opacity(Float)
-  Transform(@g2d.Matrix3)
-  BackdropFilter(Float, Float, @g2d.Color)
+  Transform(@t2d.Matrix3)
+  BackdropFilter(Float, Float, @t2d.Color)
   RepaintBoundary
-  Text(String, @g2d.TextStyle, @g2d.TextAlign, Int, String)
-  Image(@g2d.Image2D, Float, Float)
-  CustomPaint(@g2d.Size, (@g2d.Canvas, @g2d.Size) -> Unit)
+  Text(String, @t2d.TextStyle, @t2d.TextAlign, Int, String)
+  Image(@t2d.Image2D, Float, Float)
+  CustomPaint(@t2d.Size, (@t2d.Canvas, @t2d.Size) -> Unit)
   Gesture(GestureCallbacks)
   ListView(Int, Float, ScrollController)
   ScrollViewport(ScrollController, Axis)
@@ -32,15 +32,15 @@ priv enum RenderKind {
 pub struct RenderNode {
   priv id : Int
   priv mut kind : RenderKind
-  priv mut size : @g2d.Size
-  priv mut offset : @g2d.Point
+  priv mut size : @t2d.Size
+  priv mut offset : @t2d.Point
   priv mut last_constraints : BoxConstraints?
   priv mut needs_layout : Bool
   priv mut needs_paint : Bool
   priv is_repaint_boundary : Bool
-  priv mut cached_dl : @g2d.DisplayList?
+  priv mut cached_dl : @t2d.DisplayList?
   priv children : Array[RenderNode]
-  priv mut text_para : @g2d.Paragraph?
+  priv mut text_para : @t2d.Paragraph?
   // ListView active item metadata: (index -> child index in children)
   priv list_indices : Array[Int]
 }
@@ -54,8 +54,8 @@ fn RenderNode::new(id : Int, kind : RenderKind) -> RenderNode {
   {
     id,
     kind,
-    size: @g2d.Size::zero(),
-    offset: @g2d.Point::zero(),
+    size: @t2d.Size::zero(),
+    offset: @t2d.Point::zero(),
     last_constraints: None,
     needs_layout: true,
     needs_paint: true,
@@ -100,7 +100,7 @@ fn compute_main_offsets(
 }
 
 ///|
-pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @g2d.Size {
+pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @t2d.Size {
   if !self.needs_layout && self.last_constraints == Some(constraints) {
     return self.size
   }
@@ -121,7 +121,7 @@ pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @g
       }
       if self.children.length() == 0 {
         constraints.constrain(
-          @g2d.Size::new(
+          @t2d.Size::new(
             match wo { Some(w) => w; None => (0.0 : Float) },
             match ho { Some(h) => h; None => (0.0 : Float) },
           ),
@@ -134,30 +134,30 @@ pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @g
           max_height=match ho { Some(h) => @tmath.clamp_f(h, constraints.min_height, constraints.max_height); None => constraints.max_height },
         )
         let csz = self.children[0].layout(child_c)
-        self.children[0].offset = @g2d.Point::zero()
+        self.children[0].offset = @t2d.Point::zero()
         let _ = (cw, ch)
         constraints.constrain(csz)
       }
     }
     RenderKind::Padding(insets) => {
       if self.children.length() == 0 {
-        constraints.constrain(@g2d.Size::new(insets.horizontal(), insets.vertical()))
+        constraints.constrain(@t2d.Size::new(insets.horizontal(), insets.vertical()))
       } else {
         let inner_c = constraints.deflate(insets)
         let csz = self.children[0].layout(inner_c)
-        self.children[0].offset = @g2d.Point::new(insets.left, insets.top)
+        self.children[0].offset = @t2d.Point::new(insets.left, insets.top)
         constraints.constrain(
-          @g2d.Size::new(csz.width + insets.horizontal(), csz.height + insets.vertical()),
+          @t2d.Size::new(csz.width + insets.horizontal(), csz.height + insets.vertical()),
         )
       }
     }
     RenderKind::Align(al) => {
       if self.children.length() == 0 {
-        constraints.constrain(@g2d.Size::zero())
+        constraints.constrain(@t2d.Size::zero())
       } else {
         let csz = self.children[0].layout(constraints.loosen())
         let self_sz = constraints.constrain(
-          @g2d.Size::new(
+          @t2d.Size::new(
             if constraints.has_bounded_width() { constraints.max_width } else { csz.width },
             if constraints.has_bounded_height() { constraints.max_height } else { csz.height },
           ),
@@ -169,10 +169,10 @@ pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @g
     RenderKind::Constrained(extra) => {
       let merged = extra.enforce(constraints)
       if self.children.length() == 0 {
-        merged.constrain(@g2d.Size::zero())
+        merged.constrain(@t2d.Size::zero())
       } else {
         let csz = self.children[0].layout(merged)
-        self.children[0].offset = @g2d.Point::zero()
+        self.children[0].offset = @t2d.Point::zero()
         csz
       }
     }
@@ -187,10 +187,10 @@ pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @g
     | RenderKind::FlexChild(_, _)
     | RenderKind::Positioned(_, _, _, _, _, _) =>
       if self.children.length() == 0 {
-        constraints.constrain(@g2d.Size::zero())
+        constraints.constrain(@t2d.Size::zero())
       } else {
         let csz = self.children[0].layout(constraints)
-        self.children[0].offset = @g2d.Point::zero()
+        self.children[0].offset = @t2d.Point::zero()
         csz
       }
     RenderKind::Flex(axis, main_align, cross_align, main_size, gap) => {
@@ -280,9 +280,9 @@ pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @g
       }
       let self_sz = constraints.constrain(
         if is_horiz {
-          @g2d.Size::new(final_main, max_child_cross)
+          @t2d.Size::new(final_main, max_child_cross)
         } else {
-          @g2d.Size::new(max_child_cross, final_main)
+          @t2d.Size::new(max_child_cross, final_main)
         },
       )
       let real_main = if is_horiz { self_sz.width } else { self_sz.height }
@@ -299,9 +299,9 @@ pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @g
           CrossAxisAlignment::End => real_cross - cx
         }
         ch.offset = if is_horiz {
-          @g2d.Point::new(cursor, cross_off)
+          @t2d.Point::new(cursor, cross_off)
         } else {
-          @g2d.Point::new(cross_off, cursor)
+          @t2d.Point::new(cross_off, cursor)
         }
         cursor = cursor + cm + step_gap
       }
@@ -330,7 +330,7 @@ pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @g
         }
       }
       let self_sz = constraints.constrain(
-        @g2d.Size::new(
+        @t2d.Size::new(
           if constraints.has_bounded_width() { @tmath.max_f(max_w, constraints.max_width) } else { max_w },
           if constraints.has_bounded_height() { @tmath.max_f(max_h, constraints.max_height) } else { max_h },
         ),
@@ -365,7 +365,7 @@ pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @g
               (None, Some(b)) => self_sz.height - ch.size.height - b
               (None, None) => (0.0 : Float)
             }
-            ch.offset = @g2d.Point::new(x, y)
+            ch.offset = @t2d.Point::new(x, y)
           }
           _ => ch.offset = al.along_offset(self_sz, ch.size)
         }
@@ -390,17 +390,17 @@ pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @g
           y = y + row_h + run_spacing
           row_h = (0.0 : Float)
         }
-        ch.offset = @g2d.Point::new(x, y)
+        ch.offset = @t2d.Point::new(x, y)
         x = x + csz.width + spacing
         if csz.height > row_h { row_h = csz.height }
         let line_right = x - spacing
         if line_right > max_used_w { max_used_w = line_right }
       }
-      constraints.constrain(@g2d.Size::new(max_used_w, y + row_h))
+      constraints.constrain(@t2d.Size::new(max_used_w, y + row_h))
     }
     RenderKind::Text(content, style, align, max_lines, ellipsis) => {
-      let para = @g2d.ParagraphBuilder::new(
-        style=@g2d.ParagraphStyle::new(align~, max_lines~, ellipsis~),
+      let para = @t2d.ParagraphBuilder::new(
+        style=@t2d.ParagraphStyle::new(align~, max_lines~, ellipsis~),
       )
         .add_text(content, style~)
         .build()
@@ -411,9 +411,9 @@ pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @g
       }
       para.layout(max_w)
       self.text_para = Some(para)
-      constraints.constrain(@g2d.Size::new(para.width(), para.height()))
+      constraints.constrain(@t2d.Size::new(para.width(), para.height()))
     }
-    RenderKind::Image(_, w, h) => constraints.constrain(@g2d.Size::new(w, h))
+    RenderKind::Image(_, w, h) => constraints.constrain(@t2d.Size::new(w, h))
     RenderKind::CustomPaint(pref, _) => constraints.constrain(pref)
     RenderKind::ListView(count, item_extent, ctrl) => {
       let vw = if constraints.has_bounded_width() {
@@ -445,12 +445,12 @@ pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @g
             max_height=item_extent,
           ),
         )
-        ch.offset = @g2d.Point::new(
+        ch.offset = @t2d.Point::new(
           (0.0 : Float),
           Float::from_int(item_idx) * item_extent - scroll_y,
         )
       }
-      constraints.constrain(@g2d.Size::new(vw, vh))
+      constraints.constrain(@t2d.Size::new(vw, vh))
     }
     RenderKind::ScrollViewport(ctrl, axis) => {
       let vw = if constraints.has_bounded_width() {
@@ -484,7 +484,7 @@ pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @g
         cw = csz.width
         ch = csz.height
       }
-      let sz = constraints.constrain(@g2d.Size::new(@tmath.min_f(vw, cw), @tmath.min_f(vh, ch)))
+      let sz = constraints.constrain(@t2d.Size::new(@tmath.min_f(vw, cw), @tmath.min_f(vh, ch)))
       let vp_ext = match axis {
         Axis::Vertical => sz.height
         Axis::Horizontal => sz.width
@@ -498,8 +498,8 @@ pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @g
       let off = @tmath.clamp_f(ctrl.offset.peek(), (0.0 : Float), ctrl.max_extent)
       if self.children.length() > 0 {
         self.children[0].offset = match axis {
-          Axis::Vertical => @g2d.Point::new((0.0 : Float), -off)
-          Axis::Horizontal => @g2d.Point::new(-off, (0.0 : Float))
+          Axis::Vertical => @t2d.Point::new((0.0 : Float), -off)
+          Axis::Horizontal => @t2d.Point::new(-off, (0.0 : Float))
         }
       }
       sz
@@ -510,7 +510,7 @@ pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @g
       } else {
         pref_w
       }
-      constraints.constrain(@g2d.Size::new(w, font_size + (20.0 : Float)))
+      constraints.constrain(@t2d.Size::new(w, font_size + (20.0 : Float)))
     }
   }
   self.size = sz
@@ -519,52 +519,52 @@ pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @g
 
 ///|
 fn paint_decorated_box(
-  canvas : @g2d.Canvas,
-  size : @g2d.Size,
+  canvas : @t2d.Canvas,
+  size : @t2d.Size,
   d : DecoratedProps,
 ) -> Unit {
-  let rect = @g2d.Rect::from_size(size)
-  let rrect = @g2d.RRect::per_corner(rect, d.tl, d.tr, d.br, d.bl)
+  let rect = @t2d.Rect::from_size(size)
+  let rrect = @t2d.RRect::per_corner(rect, d.tl, d.tr, d.br, d.bl)
   match d.shadow_color {
     Some(sc) =>
       if d.shadow_blur > (0.0 : Float) {
         canvas.draw_rrect_shadow(
           rrect,
-          @g2d.BoxShadow::new(sc, dx=d.shadow_dx, dy=d.shadow_dy, blur=d.shadow_blur),
+          @t2d.BoxShadow::new(sc, dx=d.shadow_dx, dy=d.shadow_dy, blur=d.shadow_blur),
         )
       }
     None => ()
   }
   if d.fill is Some(_) || d.shader is Some(_) || d.border_color is Some(_) {
     let style = match (d.fill is Some(_) || d.shader is Some(_), d.border_color is Some(_) && d.border_width > (0.0 : Float)) {
-      (true, true) => @g2d.PaintStyle::StrokeAndFill
-      (true, false) => @g2d.PaintStyle::Fill
-      (false, true) => @g2d.PaintStyle::Stroke
-      (false, false) => @g2d.PaintStyle::Fill
+      (true, true) => @t2d.PaintStyle::StrokeAndFill
+      (true, false) => @t2d.PaintStyle::Fill
+      (false, true) => @t2d.PaintStyle::Stroke
+      (false, false) => @t2d.PaintStyle::Fill
     }
     let fill_col = match d.fill {
       Some(c) => c
-      None => @g2d.Color::transparent()
+      None => @t2d.Color::transparent()
     }
     let bcol = match d.border_color {
       Some(c) => c
       None => fill_col
     }
-    let p = @g2d.Paint::new(
-      color=if style == @g2d.PaintStyle::Stroke { bcol } else { fill_col },
+    let p = @t2d.Paint::new(
+      color=if style == @t2d.PaintStyle::Stroke { bcol } else { fill_col },
       style~,
       stroke_width=d.border_width,
       shader?=d.shader,
     )
-    if style == @g2d.PaintStyle::StrokeAndFill {
+    if style == @t2d.PaintStyle::StrokeAndFill {
       // Pass fill first then crisp border via StrokeAndFill color convention in prim2d
       canvas.draw_rrect(
         rrect,
-        @g2d.Paint::new(color=fill_col, style=@g2d.PaintStyle::Fill, shader?=d.shader),
+        @t2d.Paint::new(color=fill_col, style=@t2d.PaintStyle::Fill, shader?=d.shader),
       )
       canvas.draw_rrect(
         rrect,
-        @g2d.Paint::new(color=bcol, style=@g2d.PaintStyle::Stroke, stroke_width=d.border_width),
+        @t2d.Paint::new(color=bcol, style=@t2d.PaintStyle::Stroke, stroke_width=d.border_width),
       )
     } else {
       canvas.draw_rrect(rrect, p)
@@ -609,7 +609,7 @@ fn RenderNode::paint_children_layers(self : RenderNode) -> Array[Layer] {
 fn RenderNode::paint_subtree_layer(self : RenderNode) -> Layer {
   match self.kind {
     RenderKind::Decorated(d) => {
-      let c = @g2d.Canvas::new()
+      let c = @t2d.Canvas::new()
       paint_decorated_box(c, self.size, d)
       let bg = Layer::Picture(c.finish())
       let kids = self.paint_children_layers()
@@ -621,20 +621,20 @@ fn RenderNode::paint_subtree_layer(self : RenderNode) -> Layer {
     }
     RenderKind::ClipRect | RenderKind::ListView(_, _, _) | RenderKind::ScrollViewport(_, _) => {
       let kids = self.paint_children_layers()
-      Layer::ClipRect(@g2d.Rect::from_size(self.size), kids)
+      Layer::ClipRect(@t2d.Rect::from_size(self.size), kids)
     }
     RenderKind::ClipRRect(rad) =>
       Layer::ClipRRect(
-        @g2d.RRect::uniform(@g2d.Rect::from_size(self.size), rad),
+        @t2d.RRect::uniform(@t2d.Rect::from_size(self.size), rad),
         self.paint_children_layers(),
       )
     RenderKind::Opacity(a) => Layer::Opacity(a, self.paint_children_layers())
     RenderKind::Transform(mat) => Layer::Transform(mat, self.paint_children_layers())
     RenderKind::BackdropFilter(sigma, rad, tint) => {
-      let c = @g2d.Canvas::new()
+      let c = @t2d.Canvas::new()
       c.draw_rrect(
-        @g2d.RRect::uniform(@g2d.Rect::from_size(self.size), rad),
-        @g2d.Paint::fill(tint),
+        @t2d.RRect::uniform(@t2d.Rect::from_size(self.size), rad),
+        @t2d.Paint::fill(tint),
       )
       let tint_layer = Layer::Picture(c.finish())
       let kids = self.paint_children_layers()
@@ -643,52 +643,52 @@ fn RenderNode::paint_subtree_layer(self : RenderNode) -> Layer {
         all.push(k)
       }
       Layer::ClipRRect(
-        @g2d.RRect::uniform(@g2d.Rect::from_size(self.size), rad),
+        @t2d.RRect::uniform(@t2d.Rect::from_size(self.size), rad),
         [
           Layer::BackdropFilter(
-            @g2d.Rect::from_size(self.size),
-            @g2d.ImageFilter::Blur(sigma, sigma, @g2d.TileMode::Clamp),
+            @t2d.Rect::from_size(self.size),
+            @t2d.ImageFilter::Blur(sigma, sigma, @t2d.TileMode::Clamp, None),
             all,
           ),
         ],
       )
     }
     RenderKind::Text(_, _, _, _, _) => {
-      let c = @g2d.Canvas::new()
+      let c = @t2d.Canvas::new()
       match self.text_para {
-        Some(p) => c.draw_paragraph(p, @g2d.Point::zero())
+        Some(p) => c.draw_paragraph(p, @t2d.Point::zero())
         None => ()
       }
       Layer::Picture(c.finish())
     }
     RenderKind::Image(img, _, _) => {
-      let c = @g2d.Canvas::new()
+      let c = @t2d.Canvas::new()
       c.draw_image_rect(
         img,
-        @g2d.Rect::new(
+        @t2d.Rect::new(
           (0.0 : Float),
           (0.0 : Float),
           Float::from_int(img.width),
           Float::from_int(img.height),
         ),
-        @g2d.Rect::from_size(self.size),
+        @t2d.Rect::from_size(self.size),
       )
       Layer::Picture(c.finish())
     }
     RenderKind::CustomPaint(_, painter) => {
-      let c = @g2d.Canvas::new()
+      let c = @t2d.Canvas::new()
       painter(c, self.size)
       Layer::Picture(c.finish())
     }
     RenderKind::TextField(ctrl, placeholder, _, font_size, theme) => {
-      let c = @g2d.Canvas::new()
-      let rect = @g2d.Rect::from_size(self.size)
-      let rrect = @g2d.RRect::uniform(rect, theme.radius_sm)
+      let c = @t2d.Canvas::new()
+      let rect = @t2d.Rect::from_size(self.size)
+      let rrect = @t2d.RRect::uniform(rect, theme.radius_sm)
       let is_foc = ctrl.focused.peek()
-      c.draw_rrect(rrect, @g2d.Paint::fill(theme.colors.surface_variant))
+      c.draw_rrect(rrect, @t2d.Paint::fill(theme.colors.surface_variant))
       c.draw_rrect(
         rrect,
-        @g2d.Paint::stroke(
+        @t2d.Paint::stroke(
           if is_foc { theme.colors.primary } else { theme.colors.border },
           if is_foc { (2.0 : Float) } else { (1.0 : Float) },
         ),
@@ -696,10 +696,10 @@ fn RenderNode::paint_subtree_layer(self : RenderNode) -> Layer {
       let txt = ctrl.display_text()
       let shown = if txt == "" { placeholder } else { txt }
       let tcol = if txt == "" { theme.colors.text_secondary } else { theme.colors.text_primary }
-      let para = @g2d.ParagraphBuilder::new()
+      let para = @t2d.ParagraphBuilder::new()
         .add_text(
           shown,
-          style=@g2d.TextStyle::new(font=theme.font, font_size~, color=tcol),
+          style=@t2d.TextStyle::new(font=theme.font, font_size~, color=tcol),
         )
         .build()
       para.layout(self.size.width - (20.0 : Float))
@@ -712,7 +712,7 @@ fn RenderNode::paint_subtree_layer(self : RenderNode) -> Layer {
       if is_foc && txt != "" {
         let (s0, s1) = ctrl.selection_range()
         if s0 < s1 {
-          let sel_col = @g2d.Color::rgba(
+          let sel_col = @t2d.Color::rgba(
             theme.colors.primary.r,
             theme.colors.primary.g,
             theme.colors.primary.b,
@@ -720,22 +720,22 @@ fn RenderNode::paint_subtree_layer(self : RenderNode) -> Layer {
           )
           for box_r in para.get_boxes_for_range(s0, s1) {
             c.draw_rect(
-              @g2d.Rect::new(pad_x + box_r.x, pad_y + box_r.y, box_r.width, box_r.height),
-              @g2d.Paint::fill(sel_col),
+              @t2d.Rect::new(pad_x + box_r.x, pad_y + box_r.y, box_r.width, box_r.height),
+              @t2d.Paint::fill(sel_col),
             )
           }
         }
       }
-      c.draw_paragraph(para, @g2d.Point::new(pad_x, pad_y))
+      c.draw_paragraph(para, @t2d.Point::new(pad_x, pad_y))
       if is_foc && ctrl.blink_phase < 0.55 {
-        let pos : @g2d.TextPosition = @g2d.TextPosition::new(
+        let pos : @t2d.TextPosition = @t2d.TextPosition::new(
           if txt == "" { 0 } else { ctrl.cursor.peek() },
           0,
         )
         let cr = para.get_caret_rect(pos)
         c.draw_rect(
-          @g2d.Rect::new(pad_x + cr.x, pad_y + cr.y, (2.0 : Float), cr.height),
-          @g2d.Paint::fill(theme.colors.primary),
+          @t2d.Rect::new(pad_x + cr.x, pad_y + cr.y, (2.0 : Float), cr.height),
+          @t2d.Paint::fill(theme.colors.primary),
         )
       }
       Layer::Picture(c.finish())
@@ -747,7 +747,7 @@ fn RenderNode::paint_subtree_layer(self : RenderNode) -> Layer {
 ///|
 pub fn RenderNode::hit_test(
   self : RenderNode,
-  local_pos : @g2d.Point,
+  local_pos : @t2d.Point,
   out : Array[HitTestEntry],
 ) -> Bool {
   if local_pos.x < (0.0 : Float) ||
@@ -787,15 +787,15 @@ pub fn RenderNode::hit_test(
       true
     }
     RenderKind::TextField(ctrl, _, _, font_size, theme) => {
-      let tf_offset = fn(pt : @g2d.Point) -> Int {
+      let tf_offset = fn(pt : @t2d.Point) -> Int {
         let txt = ctrl.text.peek()
         if txt == "" {
           return 0
         }
-        let p = @g2d.ParagraphBuilder::new()
+        let p = @t2d.ParagraphBuilder::new()
           .add_text(
             txt,
-            style=@g2d.TextStyle::new(font=theme.font, font_size~),
+            style=@t2d.TextStyle::new(font=theme.font, font_size~),
           )
           .build()
         p.layout(self.size.width - (20.0 : Float))
@@ -805,7 +805,7 @@ pub fn RenderNode::hit_test(
           @tmath.max_f((4.0 : Float), (self.size.height - p.height()) * (0.5 : Float))
         }
         p.get_position_for_offset(
-          @g2d.Point::new(pt.x - (10.0 : Float), pt.y - pad_y),
+          @t2d.Point::new(pt.x - (10.0 : Float), pt.y - pad_y),
         ).offset
       }
       let cbs : GestureCallbacks = {
@@ -908,7 +908,7 @@ pub(all) struct SemanticsNode {
   id : Int
   role : SemanticsRole
   label : String
-  bounds : @g2d.Rect
+  bounds : @t2d.Rect
   focused : Bool
   children : Array[SemanticsNode]
 }
@@ -916,10 +916,10 @@ pub(all) struct SemanticsNode {
 ///|
 pub fn RenderNode::build_semantics(
   self : RenderNode,
-  origin? : @g2d.Point = @g2d.Point::zero(),
+  origin? : @t2d.Point = @t2d.Point::zero(),
 ) -> SemanticsNode {
   let pos = origin.add(self.offset)
-  let bounds = @g2d.Rect::new(pos.x, pos.y, self.size.width, self.size.height)
+  let bounds = @t2d.Rect::new(pos.x, pos.y, self.size.width, self.size.height)
   let (role, label, focused) = match self.kind {
     RenderKind::Text(t, _, _, _, _) => (SemanticsRole::Text, t, false)
     RenderKind::TextField(ctrl, ph, _, _, _) =>
@@ -949,20 +949,20 @@ pub fn RenderNode::build_semantics(
 ///|
 pub fn RenderNode::debug_draw_bounds(
   self : RenderNode,
-  canvas : @g2d.Canvas,
-  origin? : @g2d.Point = @g2d.Point::zero(),
+  canvas : @t2d.Canvas,
+  origin? : @t2d.Point = @t2d.Point::zero(),
   depth? : Int = 0,
 ) -> Unit {
   let pos = origin.add(self.offset)
   let col = match depth % 4 {
-    0 => @g2d.Color::from_rgba8(80, 220, 255, a=180)
-    1 => @g2d.Color::from_rgba8(120, 255, 140, a=180)
-    2 => @g2d.Color::from_rgba8(255, 200, 80, a=180)
-    _ => @g2d.Color::from_rgba8(255, 110, 180, a=180)
+    0 => @t2d.Color::from_rgba8(80, 220, 255, a=180)
+    1 => @t2d.Color::from_rgba8(120, 255, 140, a=180)
+    2 => @t2d.Color::from_rgba8(255, 200, 80, a=180)
+    _ => @t2d.Color::from_rgba8(255, 110, 180, a=180)
   }
   canvas.draw_rect(
-    @g2d.Rect::new(pos.x, pos.y, self.size.width, self.size.height),
-    @g2d.Paint::stroke(col, (1.0 : Float)),
+    @t2d.Rect::new(pos.x, pos.y, self.size.width, self.size.height),
+    @t2d.Paint::stroke(col, (1.0 : Float)),
   )
   for ch in self.children {
     ch.debug_draw_bounds(canvas, origin=pos, depth=depth + 1)

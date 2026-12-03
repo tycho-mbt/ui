@@ -63,13 +63,13 @@ pub fn lerp_float(a : Float, b : Float, t : Float) -> Float {
 }
 
 ///|
-pub fn lerp_color(a : @g2d.Color, b : @g2d.Color, t : Float) -> @g2d.Color {
+pub fn lerp_color(a : @t2d.Color, b : @t2d.Color, t : Float) -> @t2d.Color {
   a.lerp(b, t)
 }
 
 ///|
-pub fn lerp_rect(a : @g2d.Rect, b : @g2d.Rect, t : Float) -> @g2d.Rect {
-  @g2d.Rect::new(
+pub fn lerp_rect(a : @t2d.Rect, b : @t2d.Rect, t : Float) -> @t2d.Rect {
+  @t2d.Rect::new(
     lerp_float(a.x, b.x, t),
     lerp_float(a.y, b.y, t),
     lerp_float(a.width, b.width, t),
@@ -78,7 +78,7 @@ pub fn lerp_rect(a : @g2d.Rect, b : @g2d.Rect, t : Float) -> @g2d.Rect {
 }
 
 ///|
-pub fn lerp_rrect(a : @g2d.RRect, b : @g2d.RRect, t : Float) -> @g2d.RRect {
+pub fn lerp_rrect(a : @t2d.RRect, b : @t2d.RRect, t : Float) -> @t2d.RRect {
   {
     rect: lerp_rect(a.rect, b.rect, t),
     tl: lerp_float(a.tl, b.tl, t),

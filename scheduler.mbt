@@ -93,14 +93,14 @@ fn route_key_to_text_ctrl(
 ///|
 pub struct AppRunner {
   dev : @rhi.Device
-  renderer : @g2d.Renderer2D
+  renderer : @t2d.Renderer2D
   tree : UiTree
   arena : GestureArena
   controllers : Array[AnimationController]
   mut inspector_enabled : Bool
   priv mut last_stats : FrameStats
   priv mut last_gpu_ms : Double
-  priv clear_color : @g2d.Color
+  priv clear_color : @t2d.Color
 }
 
 ///|
@@ -108,9 +108,9 @@ pub fn AppRunner::new(
   dev : @rhi.Device,
   root : Widget,
   theme? : ThemeData = ThemeData::dark(),
-  clear_color? : @g2d.Color = ColorScheme::dark().background,
+  clear_color? : @t2d.Color = ColorScheme::dark().background,
 ) -> AppRunner raise @rhi.RhiError {
-  let renderer = @g2d.Renderer2D::new(dev)
+  let renderer = @t2d.Renderer2D::new(dev)
   let tree = UiTree::new(theme~)
   tree.mount_root(root)
   {
@@ -154,7 +154,7 @@ pub fn AppRunner::pump_frame(
   width : Float,
   height : Float,
   dt_sec? : Double = 0.016,
-) -> @g2d.DisplayList {
+) -> @t2d.DisplayList {
   for c in self.controllers {
     let _ = c.tick(dt_sec)
   }
@@ -170,7 +170,7 @@ pub fn AppRunner::pump_frame(
   let t2 = @rhi.Swapchain::time()
   let base_dl = self.tree.build_display_list()
   let dl = if self.inspector_enabled {
-    let c = @g2d.Canvas::new()
+    let c = @t2d.Canvas::new()
     c.draw_display_list(base_dl)
     self.tree.debug_paint_inspector(c)
     c.finish()
@@ -244,7 +244,7 @@ pub fn AppRunner::run_window(
     let dpr = Float::from_double(sc.content_scale())
     let inv_dpr = if dpr > (0.0 : Float) { (1.0 : Float) / dpr } else { (1.0 : Float) }
     let (mx_d, my_d) = sc.mouse_pos()
-    let cur_pos = @g2d.Point::new(
+    let cur_pos = @t2d.Point::new(
       Float::from_double(mx_d) * inv_dpr,
       Float::from_double(my_d) * inv_dpr,
     )
@@ -272,14 +272,14 @@ pub fn AppRunner::run_window(
           }
         @plat.Event::KeyUp(_k, _mods) => ()
         @plat.Event::MouseMove(x, y) => {
-          let p = @g2d.Point::new(
+          let p = @t2d.Point::new(
             Float::from_int(x) * inv_dpr,
             Float::from_int(y) * inv_dpr,
           )
           self.arena.handle_move(0, p)
         }
         @plat.Event::MouseDown(_btn, x, y) => {
-          let p = @g2d.Point::new(
+          let p = @t2d.Point::new(
             Float::from_int(x) * inv_dpr,
             Float::from_int(y) * inv_dpr,
           )
@@ -288,7 +288,7 @@ pub fn AppRunner::run_window(
           self.arena.handle_down(0, p, hits)
         }
         @plat.Event::MouseUp(_btn, x, y) => {
-          let p = @g2d.Point::new(
+          let p = @t2d.Point::new(
             Float::from_int(x) * inv_dpr,
             Float::from_int(y) * inv_dpr,
           )
@@ -317,7 +317,7 @@ pub fn AppRunner::run_window(
       let vw = Float::from_int(cur_w) * inv_dpr
       let vh = Float::from_int(cur_h) * inv_dpr
       let dl = self.pump_frame(vw, vh, dt_sec=dt)
-      let scaled_canvas = @g2d.Canvas::new()
+      let scaled_canvas = @t2d.Canvas::new()
       if dpr != (1.0 : Float) && dpr > (0.0 : Float) {
         scaled_canvas.scale(dpr, dpr)
       }
@@ -368,7 +368,7 @@ pub fn WidgetTester::new(
 }
 
 ///|
-pub fn WidgetTester::pump_frame(self : WidgetTester) -> @g2d.DisplayList {
+pub fn WidgetTester::pump_frame(self : WidgetTester) -> @t2d.DisplayList {
   self.tree.flush_builds()
   self.tree.layout_root(self.width, self.height)
   if self.tree.sync_list_viewports() {
@@ -380,7 +380,7 @@ pub fn WidgetTester::pump_frame(self : WidgetTester) -> @g2d.DisplayList {
 
 ///|
 pub fn WidgetTester::move_mouse(self : WidgetTester, x : Float, y : Float) -> Unit {
-  let pos = @g2d.Point::new(x, y)
+  let pos = @t2d.Point::new(x, y)
   let hits = self.tree.hit_test(pos)
   self.arena.update_hover(hits)
   self.arena.handle_move(0, pos)
@@ -389,7 +389,7 @@ pub fn WidgetTester::move_mouse(self : WidgetTester, x : Float, y : Float) -> Un
 
 ///|
 pub fn WidgetTester::tap(self : WidgetTester, x : Float, y : Float) -> Unit {
-  let pos = @g2d.Point::new(x, y)
+  let pos = @t2d.Point::new(x, y)
   let hits = self.tree.hit_test(pos)
   self.tree.clear_text_focus_except(None)
   self.arena.handle_down(0, pos, hits)
@@ -406,7 +406,7 @@ pub fn WidgetTester::scroll(
   dx : Float,
   dy : Float,
 ) -> Unit {
-  let hits = self.tree.hit_test(@g2d.Point::new(x, y))
+  let hits = self.tree.hit_test(@t2d.Point::new(x, y))
   self.arena.handle_scroll(hits, dx, dy)
   let _ = self.pump_frame()
 }
@@ -440,9 +440,9 @@ pub fn WidgetTester::element_count(self : WidgetTester) -> Int {
 ///|
 pub fn WidgetTester::render_to_texture(
   self : WidgetTester,
-  renderer : @g2d.Renderer2D,
+  renderer : @t2d.Renderer2D,
   target : @rhi.Texture,
-  clear_color? : @g2d.Color = ColorScheme::dark().background,
+  clear_color? : @t2d.Color = ColorScheme::dark().background,
 ) -> Unit raise @rhi.RhiError {
   let dl = self.pump_frame()
   renderer.render_offscreen( target,dl, clear_color~)

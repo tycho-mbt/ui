@@ -24,7 +24,7 @@ test "row and column flex constraints distribute expanded space" {
   )
   let tester = WidgetTester::new(ui, width=(400.0 : Float), height=(100.0 : Float))
   let root = tester.tree.render_root().unwrap()
-  assert_eq(root.size, @g2d.Size::new((400.0 : Float), (100.0 : Float)))
+  assert_eq(root.size, @t2d.Size::new((400.0 : Float), (100.0 : Float)))
   // Remaining after 80 + 2*10 gaps = 300 -> flex 1 = 100, flex 2 = 200
   assert_eq(root.children[0].size.width, (80.0 : Float))
   assert_eq(root.children[1].children[0].size.width, (100.0 : Float))
@@ -51,11 +51,11 @@ test "gesture arena disambiguates tap vs drag via touch slop" {
   assert_eq(tapped.val, 1)
   assert_eq(dragged.val, 0)
   // Large movement beyond slop -> Drag wins, tap not fired
-  let p0 = @g2d.Point::new((50.0 : Float), (50.0 : Float))
+  let p0 = @t2d.Point::new((50.0 : Float), (50.0 : Float))
   let hits = tester.tree.hit_test(p0)
   tester.arena.handle_down(0, p0, hits)
-  tester.arena.handle_move(0, @g2d.Point::new((50.0 : Float), (80.0 : Float)))
-  tester.arena.handle_up(0, @g2d.Point::new((50.0 : Float), (80.0 : Float)), true)
+  tester.arena.handle_move(0, @t2d.Point::new((50.0 : Float), (80.0 : Float)))
+  tester.arena.handle_up(0, @t2d.Point::new((50.0 : Float), (80.0 : Float)), true)
   assert_eq(tapped.val, 1)
   assert_true(dragged.val >= 1)
 }

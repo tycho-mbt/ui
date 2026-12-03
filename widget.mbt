@@ -367,9 +367,9 @@ fn clamp_i(v : Int, lo : Int, hi : Int) -> Int {
 
 ///|
 pub(all) struct DecoratedProps {
-  fill : @g2d.Color?
-  shader : @g2d.Shader2D?
-  border_color : @g2d.Color?
+  fill : @t2d.Color?
+  shader : @t2d.Shader2D?
+  border_color : @t2d.Color?
   border_width : Float
   tl : Float
   tr : Float
@@ -378,14 +378,14 @@ pub(all) struct DecoratedProps {
   shadow_blur : Float
   shadow_dx : Float
   shadow_dy : Float
-  shadow_color : @g2d.Color?
+  shadow_color : @t2d.Color?
 }
 
 ///|
 pub fn DecoratedProps::new(
-  fill? : @g2d.Color,
-  shader? : @g2d.Shader2D,
-  border_color? : @g2d.Color,
+  fill? : @t2d.Color,
+  shader? : @t2d.Shader2D,
+  border_color? : @t2d.Color,
   border_width? : Float = (0.0 : Float),
   radius? : Float = (0.0 : Float),
   tl? : Float = (-1.0 : Float),
@@ -395,7 +395,7 @@ pub fn DecoratedProps::new(
   shadow_blur? : Float = (0.0 : Float),
   shadow_dx? : Float = (0.0 : Float),
   shadow_dy? : Float = (4.0 : Float),
-  shadow_color? : @g2d.Color,
+  shadow_color? : @t2d.Color,
 ) -> DecoratedProps {
   {
     fill,
@@ -440,12 +440,12 @@ priv enum WidgetKind {
   ClipRect(Widget)
   ClipRRect(Float, Widget)
   Opacity(Float, Widget)
-  Transform(@g2d.Matrix3, Widget)
-  BackdropFilter(Float, Float, @g2d.Color, Widget) // blur_sigma, radius, tint
+  Transform(@t2d.Matrix3, Widget)
+  BackdropFilter(Float, Float, @t2d.Color, Widget) // blur_sigma, radius, tint
   RepaintBoundary(Widget)
-  TextNode(String, @g2d.TextStyle, @g2d.TextAlign, Int, String)
-  ImageNode(@g2d.Image2D, Float, Float)
-  CustomPaint(@g2d.Size, (@g2d.Canvas, @g2d.Size) -> Unit)
+  TextNode(String, @t2d.TextStyle, @t2d.TextAlign, Int, String)
+  ImageNode(@t2d.Image2D, Float, Float)
+  CustomPaint(@t2d.Size, (@t2d.Canvas, @t2d.Size) -> Unit)
   GestureNode(GestureCallbacks, Widget)
   ListViewBuilder(Int, Float, ScrollController, (BuildContext, Int) -> Widget)
   ScrollViewportNode(ScrollController, Axis, Widget)
@@ -719,7 +719,7 @@ pub fn opacity(key? : Key, value : Float, child : Widget) -> Widget {
 ///|
 pub fn transform(
   key? : Key,
-  matrix : @g2d.Matrix3,
+  matrix : @t2d.Matrix3,
   child : Widget,
 ) -> Widget {
   { key, kind: WidgetKind::Transform(matrix, child) }
@@ -730,7 +730,7 @@ pub fn backdrop_filter(
   key? : Key,
   blur_sigma? : Float = (12.0 : Float),
   radius? : Float = (14.0 : Float),
-  tint? : @g2d.Color = @g2d.Color::rgba((0.12 : Float), (0.15 : Float), (0.24 : Float), (0.72 : Float)),
+  tint? : @t2d.Color = @t2d.Color::rgba((0.12 : Float), (0.15 : Float), (0.24 : Float), (0.72 : Float)),
   child : Widget,
 ) -> Widget {
   { key, kind: WidgetKind::BackdropFilter(blur_sigma, radius, tint, child) }
@@ -746,9 +746,9 @@ pub fn text(
   key? : Key,
   content : String,
   size? : Float = (15.0 : Float),
-  color? : @g2d.Color,
-  font? : @g2d.FontFace,
-  align? : @g2d.TextAlign = @g2d.TextAlign::Left,
+  color? : @t2d.Color,
+  font? : @t2d.FontFace,
+  align? : @t2d.TextAlign = @t2d.TextAlign::Left,
   max_lines? : Int = 0,
   ellipsis? : String = "",
 ) -> Widget {
@@ -762,7 +762,7 @@ pub fn text(
       Some(ff) => ff
       None => th.font
     }
-    let st = @g2d.TextStyle::new(font=f, font_size=size, color=col)
+    let st = @t2d.TextStyle::new(font=f, font_size=size, color=col)
     { key: None, kind: WidgetKind::TextNode(content, st, align, max_lines, ellipsis) }
   })
 }
@@ -770,7 +770,7 @@ pub fn text(
 ///|
 pub fn image_widget(
   key? : Key,
-  img : @g2d.Image2D,
+  img : @t2d.Image2D,
   width : Float,
   height : Float,
 ) -> Widget {
@@ -780,8 +780,8 @@ pub fn image_widget(
 ///|
 pub fn custom_paint(
   key? : Key,
-  size : @g2d.Size,
-  painter : (@g2d.Canvas, @g2d.Size) -> Unit,
+  size : @t2d.Size,
+  painter : (@t2d.Canvas, @t2d.Size) -> Unit,
 ) -> Widget {
   { key, kind: WidgetKind::CustomPaint(size, painter) }
 }
@@ -790,8 +790,8 @@ pub fn custom_paint(
 pub fn gesture_detector(
   key? : Key,
   on_tap? : (() -> Unit),
-  on_drag_start? : ((@g2d.Point) -> Unit),
-  on_drag_update? : ((@g2d.Point, @g2d.Point) -> Unit),
+  on_drag_start? : ((@t2d.Point) -> Unit),
+  on_drag_update? : ((@t2d.Point, @t2d.Point) -> Unit),
   on_drag_end? : (() -> Unit),
   on_scroll? : ((Float, Float) -> Unit),
   child : Widget,
@@ -815,7 +815,7 @@ pub fn mouse_region(
   key? : Key,
   on_enter? : (() -> Unit),
   on_exit? : (() -> Unit),
-  on_hover? : ((@g2d.Point) -> Unit),
+  on_hover? : ((@t2d.Point) -> Unit),
   cursor? : @plat.CursorShape,
   child : Widget,
 ) -> Widget {

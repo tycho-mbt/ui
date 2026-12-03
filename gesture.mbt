@@ -2,10 +2,10 @@
 
 ///|
 pub(all) enum PointerEvent {
-  Down(Int, @g2d.Point, Int)      // pointer_id, logical_pos, button
-  Move(Int, @g2d.Point)
-  Up(Int, @g2d.Point, Int)
-  Scroll(@g2d.Point, Float, Float) // logical_pos, dx, dy
+  Down(Int, @t2d.Point, Int)      // pointer_id, logical_pos, button
+  Move(Int, @t2d.Point)
+  Up(Int, @t2d.Point, Int)
+  Scroll(@t2d.Point, Float, Float) // logical_pos, dx, dy
 }
 
 ///|
@@ -18,13 +18,13 @@ pub(all) struct KeyEvent {
 ///|
 pub(all) struct GestureCallbacks {
   on_tap : (() -> Unit)?
-  on_drag_start : ((@g2d.Point) -> Unit)?
-  on_drag_update : ((@g2d.Point, @g2d.Point) -> Unit)? // pos, delta
+  on_drag_start : ((@t2d.Point) -> Unit)?
+  on_drag_update : ((@t2d.Point, @t2d.Point) -> Unit)? // pos, delta
   on_drag_end : (() -> Unit)?
   on_scroll : ((Float, Float) -> Unit)?
   on_mouse_enter : (() -> Unit)?
   on_mouse_exit : (() -> Unit)?
-  on_hover : ((@g2d.Point) -> Unit)?
+  on_hover : ((@t2d.Point) -> Unit)?
   cursor : @plat.CursorShape?
 }
 
@@ -46,7 +46,7 @@ pub fn GestureCallbacks::empty() -> GestureCallbacks {
 ///|
 pub(all) struct HitTestEntry {
   node_id : Int
-  local_pos : @g2d.Point
+  local_pos : @t2d.Point
   callbacks : GestureCallbacks
 }
 
@@ -65,9 +65,9 @@ pub(all) enum ArenaWinner {
 ///|
 pub struct GestureArena {
   priv mut active_pointer : Int
-  priv mut down_pos : @g2d.Point
-  priv mut last_pos : @g2d.Point
-  priv mut drag_origin : @g2d.Point
+  priv mut down_pos : @t2d.Point
+  priv mut last_pos : @t2d.Point
+  priv mut drag_origin : @t2d.Point
   priv mut winner : ArenaWinner
   priv mut tap_target : GestureCallbacks?
   priv mut drag_target : GestureCallbacks?
@@ -79,9 +79,9 @@ pub struct GestureArena {
 pub fn GestureArena::new() -> GestureArena {
   {
     active_pointer: -1,
-    down_pos: @g2d.Point::zero(),
-    last_pos: @g2d.Point::zero(),
-    drag_origin: @g2d.Point::zero(),
+    down_pos: @t2d.Point::zero(),
+    last_pos: @t2d.Point::zero(),
+    drag_origin: @t2d.Point::zero(),
     winner: ArenaWinner::Undecided,
     tap_target: None,
     drag_target: None,
@@ -162,13 +162,13 @@ pub fn GestureArena::desired_cursor(self : GestureArena) -> @plat.CursorShape {
 pub fn GestureArena::handle_down(
   self : GestureArena,
   pointer : Int,
-  pos : @g2d.Point,
+  pos : @t2d.Point,
   hits : Array[HitTestEntry],
 ) -> Unit {
   self.active_pointer = pointer
   self.down_pos = pos
   self.last_pos = pos
-  self.drag_origin = @g2d.Point::zero()
+  self.drag_origin = @t2d.Point::zero()
   self.winner = ArenaWinner::Undecided
   self.tap_target = None
   self.drag_target = None
@@ -202,7 +202,7 @@ pub fn GestureArena::handle_down(
 pub fn GestureArena::handle_move(
   self : GestureArena,
   pointer : Int,
-  pos : @g2d.Point,
+  pos : @t2d.Point,
 ) -> Unit {
   if self.active_pointer != pointer {
     return
@@ -242,7 +242,7 @@ pub fn GestureArena::handle_move(
 pub fn GestureArena::handle_up(
   self : GestureArena,
   pointer : Int,
-  _pos : @g2d.Point,
+  _pos : @t2d.Point,
   still_inside_tap : Bool,
 ) -> Unit {
   if self.active_pointer != pointer {

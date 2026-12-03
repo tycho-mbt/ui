@@ -4,7 +4,7 @@
 pub fn divider(
   key? : Key,
   height? : Float = (1.0 : Float),
-  color? : @g2d.Color,
+  color? : @t2d.Color,
 ) -> Widget {
   builder(key?=key, tag=301, fn(ctx) {
     let col = match color {
@@ -23,8 +23,8 @@ pub fn card(
   key? : Key,
   pad? : EdgeInsets = EdgeInsets::all((16.0 : Float)),
   radius? : Float,
-  color? : @g2d.Color,
-  border_color? : @g2d.Color,
+  color? : @t2d.Color,
+  border_color? : @t2d.Color,
   shadow_blur? : Float = (12.0 : Float),
   child : Widget,
 ) -> Widget {
@@ -43,7 +43,7 @@ pub fn card(
         radius=rad,
         shadow_blur=shadow_blur,
         shadow_dy=(6.0 : Float),
-        shadow_color=@g2d.Color::rgba((0.0 : Float), (0.0 : Float), (0.02 : Float), (0.45 : Float)),
+        shadow_color=@t2d.Color::rgba((0.0 : Float), (0.0 : Float), (0.02 : Float), (0.45 : Float)),
       )
     )
   })
@@ -54,7 +54,7 @@ pub fn filled_button(
   key? : Key,
   label : String,
   on_pressed : () -> Unit,
-  color? : @g2d.Color,
+  color? : @t2d.Color,
   pad? : EdgeInsets = EdgeInsets::symmetric(horizontal=(16.0 : Float), vertical=(10.0 : Float)),
 ) -> Widget {
   let hovered = Signal::new(false)
@@ -62,7 +62,7 @@ pub fn filled_button(
     let th = ctx.theme()
     let is_h = hovered.get(ctx)
     let base = match color { Some(c) => c; None => th.colors.primary }
-    let bg = if is_h { base.lerp(@g2d.Color::white(), (0.16 : Float)) } else { base }
+    let bg = if is_h { base.lerp(@t2d.Color::white(), (0.16 : Float)) } else { base }
     mouse_region(
       on_enter=fn() { hovered.set(true) },
       on_exit=fn() { hovered.set(false) },
@@ -193,7 +193,7 @@ pub fn switch_toggle(
             top=(3.0 : Float),
             width=(18.0 : Float),
             height=(18.0 : Float),
-            container(decoration=DecoratedProps::new(fill=@g2d.Color::white(), radius=(9.0 : Float))),
+            container(decoration=DecoratedProps::new(fill=@t2d.Color::white(), radius=(9.0 : Float))),
           ),
         ]),
       decoration=DecoratedProps::new(
@@ -227,7 +227,7 @@ pub fn progress_bar(
   value : Float,
   width? : Float = (200.0 : Float),
   height? : Float = (10.0 : Float),
-  color? : @g2d.Color,
+  color? : @t2d.Color,
 ) -> Widget {
   builder(key?=key, tag=307, fn(ctx) {
     let th = ctx.theme()
@@ -304,7 +304,7 @@ pub fn slider(
               width=knob_r * (2.0 : Float),
               height=knob_r * (2.0 : Float),
               container(decoration=DecoratedProps::new(
-                fill=@g2d.Color::white(),
+                fill=@t2d.Color::white(),
                 border_color=th.colors.primary,
                 border_width=(2.0 : Float),
                 radius=knob_r,
@@ -331,7 +331,7 @@ pub fn frosted_dialog(
     stack([
       gesture_detector(
         on_tap=on_close,
-        container(decoration=DecoratedProps::new(fill=@g2d.Color::rgba((0.0 : Float), (0.0 : Float), (0.0 : Float), (0.45 : Float)))),
+        container(decoration=DecoratedProps::new(fill=@t2d.Color::rgba((0.0 : Float), (0.0 : Float), (0.0 : Float), (0.45 : Float)))),
       ),
       center(
         container(
@@ -341,9 +341,9 @@ pub fn frosted_dialog(
               blur_sigma=(16.0 : Float),
               radius=th.radius_lg,
               tint=if th.colors.is_dark {
-                @g2d.Color::rgba((0.10 : Float), (0.14 : Float), (0.24 : Float), (0.78 : Float))
+                @t2d.Color::rgba((0.10 : Float), (0.14 : Float), (0.24 : Float), (0.78 : Float))
               } else {
-                @g2d.Color::rgba((0.96 : Float), (0.97 : Float), (1.0 : Float), (0.82 : Float))
+                @t2d.Color::rgba((0.96 : Float), (0.97 : Float), (1.0 : Float), (0.82 : Float))
               },
               container(
                 pad=EdgeInsets::all((20.0 : Float)),
@@ -381,7 +381,7 @@ pub fn performance_overlay(stats : FrameStats) -> Widget {
   builder(tag=310, fn(ctx) {
     let th = ctx.theme()
     let info_str = "B:\{format_ms(stats.build_ms)}ms L:\{format_ms(stats.layout_ms)}ms P:\{format_ms(stats.paint_ms)}ms GPU:\{format_ms(stats.gpu_ms)}ms | E:\{stats.element_count} R:\{stats.render_count}"
-    let bar = fn(ms : Double, col : @g2d.Color) -> Widget {
+    let bar = fn(ms : Double, col : @t2d.Color) -> Widget {
       let w = @tmath.clamp_f(Float::from_double(ms) * (6.0 : Float), (2.0 : Float), (120.0 : Float))
       container(width=w, height=(4.0 : Float),
 decoration=DecoratedProps::new(
@@ -393,16 +393,16 @@ decoration=DecoratedProps::new(
       pad=EdgeInsets::symmetric(horizontal=(10.0 : Float), vertical=(6.0 : Float)),
       child=
         column(gap=(3.0 : Float), [
-          text(info_str, size=(11.0 : Float), color=@g2d.Color::from_rgba8(120, 236, 175)),
+          text(info_str, size=(11.0 : Float), color=@t2d.Color::from_rgba8(120, 236, 175)),
           row(gap=(4.0 : Float), [
-            bar(stats.build_ms, @g2d.Color::from_rgba8(96, 165, 250)),
-            bar(stats.layout_ms, @g2d.Color::from_rgba8(250, 204, 21)),
-            bar(stats.paint_ms, @g2d.Color::from_rgba8(244, 114, 182)),
-            bar(stats.gpu_ms, @g2d.Color::from_rgba8(74, 222, 128)),
+            bar(stats.build_ms, @t2d.Color::from_rgba8(96, 165, 250)),
+            bar(stats.layout_ms, @t2d.Color::from_rgba8(250, 204, 21)),
+            bar(stats.paint_ms, @t2d.Color::from_rgba8(244, 114, 182)),
+            bar(stats.gpu_ms, @t2d.Color::from_rgba8(74, 222, 128)),
           ]),
         ]),
       decoration=DecoratedProps::new(
-        fill=@g2d.Color::rgba((0.05 : Float), (0.07 : Float), (0.12 : Float), (0.85 : Float)),
+        fill=@t2d.Color::rgba((0.05 : Float), (0.07 : Float), (0.12 : Float), (0.85 : Float)),
         border_color=th.colors.border,
         border_width=(1.0 : Float),
         radius=(6.0 : Float),
@@ -425,7 +425,7 @@ pub fn layout_inspector(
     stack([
       child,
       container(decoration=DecoratedProps::new(
-        border_color=@g2d.Color::from_rgba8(80, 220, 255, a=180),
+        border_color=@t2d.Color::from_rgba8(80, 220, 255, a=180),
         border_width=(1.0 : Float),
       )
       ),
@@ -437,7 +437,7 @@ pub fn layout_inspector(
 pub(all) struct RichSpan {
   text : String
   size : Float?
-  color : @g2d.Color?
+  color : @t2d.Color?
   bold : Bool
   italic : Bool
   underline : Bool
@@ -447,7 +447,7 @@ pub(all) struct RichSpan {
 pub fn RichSpan::new(
   text : String,
   size? : Float,
-  color? : @g2d.Color,
+  color? : @t2d.Color,
   bold? : Bool = false,
   italic? : Bool = false,
   underline? : Bool = false,
@@ -459,22 +459,22 @@ pub fn RichSpan::new(
 pub fn rich_text(
   key? : Key,
   spans : Array[RichSpan],
-  align? : @g2d.TextAlign = @g2d.TextAlign::Left,
+  align? : @t2d.TextAlign = @t2d.TextAlign::Left,
   max_lines? : Int = 0,
   ellipsis? : String = "...",
   max_width? : Float = (600.0 : Float),
 ) -> Widget {
   builder(key?=key, tag=311, fn(ctx) {
     let th = ctx.theme()
-    let pb = @g2d.ParagraphBuilder::new(
-      style=@g2d.ParagraphStyle::new(align~, max_lines~, ellipsis~),
+    let pb = @t2d.ParagraphBuilder::new(
+      style=@t2d.ParagraphStyle::new(align~, max_lines~, ellipsis~),
     )
     for sp in spans {
       let sz = match sp.size { Some(s) => s; None => (14.0 : Float) }
       let col = match sp.color { Some(c) => c; None => th.colors.text_primary }
       let _ = pb.add_text(
         sp.text,
-        style=@g2d.TextStyle::new(
+        style=@t2d.TextStyle::new(
           font=th.font,
           font_size=sz,
           color=col,
@@ -486,8 +486,8 @@ pub fn rich_text(
     para.layout(max_width)
     let pw = if para.width() > (1.0 : Float) { para.width() } else { (1.0 : Float) }
     let ph = if para.height() > (1.0 : Float) { para.height() } else { (18.0 : Float) }
-    custom_paint(@g2d.Size::new(pw, ph), fn(canvas, _sz) {
-      canvas.draw_paragraph(para, @g2d.Point::zero())
+    custom_paint(@t2d.Size::new(pw, ph), fn(canvas, _sz) {
+      canvas.draw_paragraph(para, @t2d.Point::zero())
     })
   })
 }
@@ -513,20 +513,20 @@ pub fn icon(
   key? : Key,
   kind : IconKind,
   size? : Float = (20.0 : Float),
-  color? : @g2d.Color,
+  color? : @t2d.Color,
 ) -> Widget {
   builder(key?=key, tag=312, fn(ctx) {
     let th = ctx.theme()
     let col = match color { Some(c) => c; None => th.colors.text_primary }
     let sw = @tmath.max_f((1.5 : Float), size * (0.1 : Float))
-    custom_paint(@g2d.Size::new(size, size), fn(c, sz) {
+    custom_paint(@t2d.Size::new(size, size), fn(c, sz) {
       let w = sz.width
       let h = sz.height
-      let st = @g2d.Paint::stroke(col, sw, cap=@g2d.StrokeCap::Round, join=@g2d.StrokeJoin::Round)
-      let fl = @g2d.Paint::fill(col)
+      let st = @t2d.Paint::stroke(col, sw, cap=@t2d.StrokeCap::Round, join=@t2d.StrokeJoin::Round)
+      let fl = @t2d.Paint::fill(col)
       match kind {
         IconKind::Check => {
-          let p = @g2d.PathBuilder::new()
+          let p = @t2d.PathBuilder::new()
             .move_to(w * (0.2 : Float), h * (0.52 : Float))
             .line_to(w * (0.42 : Float), h * (0.74 : Float))
             .line_to(w * (0.82 : Float), h * (0.28 : Float))
@@ -534,25 +534,25 @@ pub fn icon(
           c.draw_path(p, st)
         }
         IconKind::Close => {
-          c.draw_line(@g2d.Point::new(w * (0.22 : Float), h * (0.22 : Float)), @g2d.Point::new(w * (0.78 : Float), h * (0.78 : Float)), st)
-          c.draw_line(@g2d.Point::new(w * (0.78 : Float), h * (0.22 : Float)), @g2d.Point::new(w * (0.22 : Float), h * (0.78 : Float)), st)
+          c.draw_line(@t2d.Point::new(w * (0.22 : Float), h * (0.22 : Float)), @t2d.Point::new(w * (0.78 : Float), h * (0.78 : Float)), st)
+          c.draw_line(@t2d.Point::new(w * (0.78 : Float), h * (0.22 : Float)), @t2d.Point::new(w * (0.22 : Float), h * (0.78 : Float)), st)
         }
         IconKind::Add => {
-          c.draw_line(@g2d.Point::new(w * (0.5 : Float), h * (0.2 : Float)), @g2d.Point::new(w * (0.5 : Float), h * (0.8 : Float)), st)
-          c.draw_line(@g2d.Point::new(w * (0.2 : Float), h * (0.5 : Float)), @g2d.Point::new(w * (0.8 : Float), h * (0.5 : Float)), st)
+          c.draw_line(@t2d.Point::new(w * (0.5 : Float), h * (0.2 : Float)), @t2d.Point::new(w * (0.5 : Float), h * (0.8 : Float)), st)
+          c.draw_line(@t2d.Point::new(w * (0.2 : Float), h * (0.5 : Float)), @t2d.Point::new(w * (0.8 : Float), h * (0.5 : Float)), st)
         }
         IconKind::Search => {
-          c.draw_circle(@g2d.Point::new(w * (0.42 : Float), h * (0.42 : Float)), w * (0.24 : Float), st)
-          c.draw_line(@g2d.Point::new(w * (0.6 : Float), h * (0.6 : Float)), @g2d.Point::new(w * (0.82 : Float), h * (0.82 : Float)), st)
+          c.draw_circle(@t2d.Point::new(w * (0.42 : Float), h * (0.42 : Float)), w * (0.24 : Float), st)
+          c.draw_line(@t2d.Point::new(w * (0.6 : Float), h * (0.6 : Float)), @t2d.Point::new(w * (0.82 : Float), h * (0.82 : Float)), st)
         }
         IconKind::Menu => {
-          c.draw_line(@g2d.Point::new(w * (0.18 : Float), h * (0.28 : Float)), @g2d.Point::new(w * (0.82 : Float), h * (0.28 : Float)), st)
-          c.draw_line(@g2d.Point::new(w * (0.18 : Float), h * (0.5 : Float)), @g2d.Point::new(w * (0.82 : Float), h * (0.5 : Float)), st)
-          c.draw_line(@g2d.Point::new(w * (0.18 : Float), h * (0.72 : Float)), @g2d.Point::new(w * (0.82 : Float), h * (0.72 : Float)), st)
+          c.draw_line(@t2d.Point::new(w * (0.18 : Float), h * (0.28 : Float)), @t2d.Point::new(w * (0.82 : Float), h * (0.28 : Float)), st)
+          c.draw_line(@t2d.Point::new(w * (0.18 : Float), h * (0.5 : Float)), @t2d.Point::new(w * (0.82 : Float), h * (0.5 : Float)), st)
+          c.draw_line(@t2d.Point::new(w * (0.18 : Float), h * (0.72 : Float)), @t2d.Point::new(w * (0.82 : Float), h * (0.72 : Float)), st)
         }
         IconKind::ArrowBack => {
-          c.draw_line(@g2d.Point::new(w * (0.8 : Float), h * (0.5 : Float)), @g2d.Point::new(w * (0.22 : Float), h * (0.5 : Float)), st)
-          let p = @g2d.PathBuilder::new()
+          c.draw_line(@t2d.Point::new(w * (0.8 : Float), h * (0.5 : Float)), @t2d.Point::new(w * (0.22 : Float), h * (0.5 : Float)), st)
+          let p = @t2d.PathBuilder::new()
             .move_to(w * (0.46 : Float), h * (0.26 : Float))
             .line_to(w * (0.22 : Float), h * (0.5 : Float))
             .line_to(w * (0.46 : Float), h * (0.74 : Float))
@@ -560,8 +560,8 @@ pub fn icon(
           c.draw_path(p, st)
         }
         IconKind::ArrowForward => {
-          c.draw_line(@g2d.Point::new(w * (0.2 : Float), h * (0.5 : Float)), @g2d.Point::new(w * (0.78 : Float), h * (0.5 : Float)), st)
-          let p = @g2d.PathBuilder::new()
+          c.draw_line(@t2d.Point::new(w * (0.2 : Float), h * (0.5 : Float)), @t2d.Point::new(w * (0.78 : Float), h * (0.5 : Float)), st)
+          let p = @t2d.PathBuilder::new()
             .move_to(w * (0.54 : Float), h * (0.26 : Float))
             .line_to(w * (0.78 : Float), h * (0.5 : Float))
             .line_to(w * (0.54 : Float), h * (0.74 : Float))
@@ -569,7 +569,7 @@ pub fn icon(
           c.draw_path(p, st)
         }
         IconKind::ChevronDown => {
-          let p = @g2d.PathBuilder::new()
+          let p = @t2d.PathBuilder::new()
             .move_to(w * (0.24 : Float), h * (0.36 : Float))
             .line_to(w * (0.5 : Float), h * (0.64 : Float))
             .line_to(w * (0.76 : Float), h * (0.36 : Float))
@@ -589,7 +589,7 @@ pub fn icon(
             ((0.12 : Float), (0.4 : Float)),
             ((0.4 : Float), (0.38 : Float)),
           ]
-          let pb = @g2d.PathBuilder::new()
+          let pb = @t2d.PathBuilder::new()
           for i = 0; i < pts.length(); i = i + 1 {
             let (px, py) = pts[i]
             if i == 0 {
@@ -601,24 +601,24 @@ pub fn icon(
           c.draw_path(pb.close().build(), fl)
         }
         IconKind::Settings => {
-          c.draw_circle(@g2d.Point::new(w * (0.5 : Float), h * (0.5 : Float)), w * (0.24 : Float), st)
-          c.draw_circle(@g2d.Point::new(w * (0.5 : Float), h * (0.5 : Float)), w * (0.08 : Float), fl)
+          c.draw_circle(@t2d.Point::new(w * (0.5 : Float), h * (0.5 : Float)), w * (0.24 : Float), st)
+          c.draw_circle(@t2d.Point::new(w * (0.5 : Float), h * (0.5 : Float)), w * (0.08 : Float), fl)
         }
         IconKind::Info => {
-          c.draw_circle(@g2d.Point::new(w * (0.5 : Float), h * (0.5 : Float)), w * (0.38 : Float), st)
-          c.draw_circle(@g2d.Point::new(w * (0.5 : Float), h * (0.33 : Float)), sw * (0.6 : Float), fl)
-          c.draw_line(@g2d.Point::new(w * (0.5 : Float), h * (0.46 : Float)), @g2d.Point::new(w * (0.5 : Float), h * (0.7 : Float)), st)
+          c.draw_circle(@t2d.Point::new(w * (0.5 : Float), h * (0.5 : Float)), w * (0.38 : Float), st)
+          c.draw_circle(@t2d.Point::new(w * (0.5 : Float), h * (0.33 : Float)), sw * (0.6 : Float), fl)
+          c.draw_line(@t2d.Point::new(w * (0.5 : Float), h * (0.46 : Float)), @t2d.Point::new(w * (0.5 : Float), h * (0.7 : Float)), st)
         }
         IconKind::Warning => {
-          let p = @g2d.PathBuilder::new()
+          let p = @t2d.PathBuilder::new()
             .move_to(w * (0.5 : Float), h * (0.16 : Float))
             .line_to(w * (0.86 : Float), h * (0.82 : Float))
             .line_to(w * (0.14 : Float), h * (0.82 : Float))
             .close()
             .build()
           c.draw_path(p, st)
-          c.draw_line(@g2d.Point::new(w * (0.5 : Float), h * (0.4 : Float)), @g2d.Point::new(w * (0.5 : Float), h * (0.62 : Float)), st)
-          c.draw_circle(@g2d.Point::new(w * (0.5 : Float), h * (0.72 : Float)), sw * (0.55 : Float), fl)
+          c.draw_line(@t2d.Point::new(w * (0.5 : Float), h * (0.4 : Float)), @t2d.Point::new(w * (0.5 : Float), h * (0.62 : Float)), st)
+          c.draw_circle(@t2d.Point::new(w * (0.5 : Float), h * (0.72 : Float)), sw * (0.55 : Float), fl)
         }
       }
     })
@@ -629,7 +629,7 @@ pub fn icon(
 pub fn badge(
   key? : Key,
   label? : String = "",
-  color? : @g2d.Color,
+  color? : @t2d.Color,
   child : Widget,
 ) -> Widget {
   builder(key?=key, tag=313, fn(ctx) {
@@ -644,7 +644,7 @@ decoration=DecoratedProps::new(
     } else {
       container(
         pad=EdgeInsets::symmetric(horizontal=(6.0 : Float), vertical=(2.0 : Float)),
-        child=text(label, size=(10.0 : Float), color=@g2d.Color::white()),
+        child=text(label, size=(10.0 : Float), color=@t2d.Color::white()),
         decoration=DecoratedProps::new(
           fill=bg,
           radius=(9.0 : Float),
@@ -663,7 +663,7 @@ pub fn text_button(
   key? : Key,
   label : String,
   on_pressed : () -> Unit,
-  color? : @g2d.Color,
+  color? : @t2d.Color,
   pad? : EdgeInsets = EdgeInsets::symmetric(horizontal=(12.0 : Float), vertical=(8.0 : Float)),
 ) -> Widget {
   let hovered = Signal::new(false)
@@ -672,9 +672,9 @@ pub fn text_button(
     let is_h = hovered.get(ctx)
     let fg = match color { Some(c) => c; None => th.colors.primary }
     let bg = if is_h {
-      @g2d.Color::rgba(fg.r, fg.g, fg.b, (0.12 : Float))
+      @t2d.Color::rgba(fg.r, fg.g, fg.b, (0.12 : Float))
     } else {
-      @g2d.Color::transparent()
+      @t2d.Color::transparent()
     }
     mouse_region(
       on_enter=fn() { hovered.set(true) },
@@ -701,13 +701,13 @@ pub fn icon_button(
   kind : IconKind,
   on_pressed : () -> Unit,
   size? : Float = (20.0 : Float),
-  color? : @g2d.Color,
+  color? : @t2d.Color,
 ) -> Widget {
   let hovered = Signal::new(false)
   builder(key?=key, tag=315, fn(ctx) {
     let th = ctx.theme()
     let is_h = hovered.get(ctx)
-    let bg = if is_h { th.colors.surface_variant } else { @g2d.Color::transparent() }
+    let bg = if is_h { th.colors.surface_variant } else { @t2d.Color::transparent() }
     mouse_region(
       on_enter=fn() { hovered.set(true) },
       on_exit=fn() { hovered.set(false) },
@@ -840,7 +840,7 @@ pub fn animated_container(
   key? : Key,
   width? : Float,
   height? : Float,
-  color? : @g2d.Color,
+  color? : @t2d.Color,
   radius? : Float = (0.0 : Float),
   pad? : EdgeInsets,
   duration_sec? : Double = 0.25,
@@ -933,7 +933,7 @@ pub fn scrollbar(
     let thumb_col = if is_h {
       th.colors.primary
     } else {
-      @g2d.Color::rgba(th.colors.text_secondary.r, th.colors.text_secondary.g, th.colors.text_secondary.b, (0.55 : Float))
+      @t2d.Color::rgba(th.colors.text_secondary.r, th.colors.text_secondary.g, th.colors.text_secondary.b, (0.55 : Float))
     }
     let thumb = mouse_region(
       on_enter=fn() { hovered.set(true) },
@@ -1056,9 +1056,9 @@ pub fn tooltip(
         bottom=(-28.0 : Float),
         container(
           pad=EdgeInsets::symmetric(horizontal=(8.0 : Float), vertical=(4.0 : Float)),
-          child=text(message, size=(11.0 : Float), color=@g2d.Color::white()),
+          child=text(message, size=(11.0 : Float), color=@t2d.Color::white()),
           decoration=DecoratedProps::new(
-            fill=@g2d.Color::rgba((0.08 : Float), (0.1 : Float), (0.14 : Float), (0.94 : Float)),
+            fill=@t2d.Color::rgba((0.08 : Float), (0.1 : Float), (0.14 : Float), (0.94 : Float)),
             border_color=th.colors.border,
             border_width=(1.0 : Float),
             radius=(4.0 : Float),
@@ -1128,7 +1128,7 @@ fn build_menu_card(
       radius=th.radius_sm,
       shadow_blur=(12.0 : Float),
       shadow_dy=(4.0 : Float),
-      shadow_color=@g2d.Color::rgba((0.0 : Float), (0.0 : Float), (0.0 : Float), (0.45 : Float)),
+      shadow_color=@t2d.Color::rgba((0.0 : Float), (0.0 : Float), (0.0 : Float), (0.45 : Float)),
     )
   )
 }
@@ -1160,7 +1160,7 @@ pub fn popup_menu(
 pub fn context_menu(
   key? : Key,
   is_open : Signal[Bool],
-  pos : Signal[@g2d.Point],
+  pos : Signal[@t2d.Point],
   items : Array[MenuItem],
   child : Widget,
 ) -> Widget {
@@ -1278,7 +1278,7 @@ pub fn navigator(
     opacity(
       t,
       transform(
-        @g2d.Matrix3::translate(dx, (0.0 : Float)),
+        @t2d.Matrix3::translate(dx, (0.0 : Float)),
         (top.builder)(ctx),
       ),
     )
