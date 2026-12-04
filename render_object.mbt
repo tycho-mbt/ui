@@ -53,6 +53,13 @@ pub struct RenderNode {
   priv mut text_para : @t2d.Paragraph?
   // ListView active item metadata: (index -> child index in children)
   priv list_indices : Array[Int]
+  // M2 incremental pipeline: parent chain, depth and relayout boundary.
+  priv mut parent : RenderNode?
+  priv mut depth : Int
+  priv mut relayout_boundary : RenderNode?
+  priv mut parent_uses_size : Bool
+  priv mut sized_by_parent : Bool
+  priv mut layout_count : Int
 }
 
 ///|
@@ -74,6 +81,12 @@ fn RenderNode::new(id : Int, kind : RenderKind) -> RenderNode {
     children: [],
     text_para: None,
     list_indices: [],
+    parent: None,
+    depth: 0,
+    relayout_boundary: None,
+    parent_uses_size: true,
+    sized_by_parent: false,
+    layout_count: 0,
   }
 }
 
@@ -111,8 +124,35 @@ fn compute_main_offsets(
 
 ///|
 pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @t2d.Size {
+  self.layout_with(constraints, true)
+}
+
+///|
+fn RenderNode::layout_with(
+  self : RenderNode,
+  constraints : BoxConstraints,
+  parent_uses_size : Bool,
+) -> @t2d.Size {
   if !self.needs_layout && self.last_constraints == Some(constraints) {
     return self.size
+  }
+  self.layout_count = self.layout_count + 1
+  // Relayout boundary determination (Flutter rendering/object.dart): a node is
+  // its own boundary when the parent does not use its size, it is sized purely
+  // by constraints, the constraints are tight, or it is the root.
+  self.parent_uses_size = parent_uses_size
+  self.sized_by_parent = kind_sized_by_parent(self.kind)
+  let is_boundary = !parent_uses_size ||
+    self.sized_by_parent ||
+    constraints.is_tight() ||
+    self.parent is None
+  self.relayout_boundary = if is_boundary {
+    Some(self)
+  } else {
+    match self.parent {
+      Some(p) => p.relayout_boundary
+      None => Some(self)
+    }
   }
   self.last_constraints = Some(constraints)
   self.needs_layout = false

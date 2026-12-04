@@ -924,7 +924,7 @@ fn UiTree::detach_from_parent(self : UiTree, e : ElementNode) -> Unit {
       for c in kept {
         p.children.push(c)
       }
-      sync_nearest_ancestor_render(e)
+      sync_nearest_ancestor_render(e, self.pipeline)
     }
     None => ()
   }

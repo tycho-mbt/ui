@@ -60,6 +60,8 @@ pub struct UiTree {
   global_keys : GlobalKeyRegistry
   // Per-tree frame pipeline (tickers / animations / microtasks / post-frame).
   scheduler : SchedulerBinding
+  // Per-tree incremental layout/paint dirty queues (M2).
+  pipeline : PipelineOwner
 }
 
 ///|
@@ -75,6 +77,7 @@ pub fn UiTree::new(theme? : ThemeData = ThemeData::dark()) -> UiTree {
     reactive: ReactiveRuntime::new(),
     global_keys: GlobalKeyRegistry::new(),
     scheduler: SchedulerBinding::new(),
+    pipeline: PipelineOwner::new(),
   }
   tree.reactive.set_mark_sink(fn(id) { tree.mark_dirty(id) })
   tree
@@ -390,28 +393,32 @@ fn compute_list_window(
 }
 
 ///|
-fn propagate_render_dirty(start : ElementNode) -> Unit {
-  let mut cur : ElementNode? = Some(start)
-  while true {
-    match cur {
-      Some(node) => {
-        match node.render {
-          Some(rn) => {
-            rn.needs_layout = true
-            rn.needs_paint = true
-            rn.cached_dl = None
-          }
-          None => ()
-        }
-        cur = node.parent
-      }
-      None => break
-    }
+fn link_render_children(rn : RenderNode) -> Unit {
+  for c in rn.children {
+    c.parent = Some(rn)
+    c.depth = rn.depth + 1
   }
 }
 
 ///|
-fn sync_nearest_ancestor_render(start : ElementNode) -> Unit {
+fn propagate_render_dirty(start : ElementNode, owner : PipelineOwner) -> Unit {
+  // Mark the changed element's render node (or its first descendant render) and
+  // let boundary-aware propagation stop at the relayout / repaint boundary.
+  let target = match start.render {
+    Some(rn) => Some(rn)
+    None => find_descendant_render(start)
+  }
+  match target {
+    Some(rn) => {
+      rn.mark_needs_layout(owner)
+      rn.mark_needs_paint(owner)
+    }
+    None => ()
+  }
+}
+
+///|
+fn sync_nearest_ancestor_render(start : ElementNode, owner : PipelineOwner) -> Unit {
   let mut cur = start.parent
   while true {
     match cur {
@@ -422,7 +429,10 @@ fn sync_nearest_ancestor_render(start : ElementNode) -> Unit {
             for ch in node.children {
               collect_descendant_renders(ch, rn.children)
             }
-            propagate_render_dirty(node)
+            link_render_children(rn)
+            // Mark from the changed element (start), not the ancestor, so the
+            // relayout boundary stops below the ancestor when possible.
+            propagate_render_dirty(start, owner)
             return
           }
           None => ()
@@ -489,9 +499,10 @@ fn UiTree::rebuild_element(self : UiTree, e : ElementNode) -> Unit {
       for ch in e.children {
         collect_descendant_renders(ch, rn.children)
       }
-      propagate_render_dirty(e)
+      link_render_children(rn)
+      propagate_render_dirty(e, self.pipeline)
     }
-    None => sync_nearest_ancestor_render(e)
+    None => sync_nearest_ancestor_render(e, self.pipeline)
   }
 }
 
@@ -640,6 +651,9 @@ pub fn UiTree::layout_root(self : UiTree, width : Float, height : Float) -> Unit
   match self.render_root() {
     Some(r) => {
       let _ = r.layout(BoxConstraints::tight(@t2d.Size::new(width, height)))
+      // Incremental pass: re-lay only dirty relayout-boundary subtrees whose
+      // ancestors were left clean by boundary-aware dirty propagation.
+      self.pipeline.flush_layout()
     }
     None => ()
   }

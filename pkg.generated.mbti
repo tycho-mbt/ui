@@ -575,6 +575,14 @@ pub(all) struct PaddingAnimState {
   mut to_p : EdgeInsets
 }
 
+pub struct PipelineOwner {
+  // private fields
+}
+pub fn PipelineOwner::flush_layout(Self) -> Unit
+pub fn PipelineOwner::flush_paint(Self) -> Unit
+pub fn PipelineOwner::new() -> Self
+pub fn PipelineOwner::pending_layout_count(Self) -> Int32
+
 pub(all) enum PointerEvent {
   Down(Int32, @tycho_2d.Point, Int32)
   Move(Int32, @tycho_2d.Point)
@@ -621,7 +629,13 @@ pub fn RenderNode::compute_min_intrinsic_width(Self, Float) -> Float
 pub fn RenderNode::count_nodes(Self) -> Int32
 pub fn RenderNode::debug_draw_bounds(Self, @tycho_2d.Canvas, origin? : @tycho_2d.Point, depth? : Int32) -> Unit
 pub fn RenderNode::hit_test(Self, @tycho_2d.Point, Array[HitTestEntry]) -> Bool
+pub fn RenderNode::is_repaint_boundary(Self) -> Bool
 pub fn RenderNode::layout(Self, BoxConstraints) -> @tycho_2d.Size
+pub fn RenderNode::layout_count(Self) -> Int32
+pub fn RenderNode::mark_needs_layout(Self, PipelineOwner) -> Unit
+pub fn RenderNode::mark_needs_paint(Self, PipelineOwner) -> Unit
+pub fn RenderNode::relayout_boundary(Self) -> Self?
+pub fn RenderNode::render_depth(Self) -> Int32
 
 pub(all) struct RichSpan {
   text : String
@@ -781,6 +795,7 @@ pub struct UiTree {
   reactive : ReactiveRuntime
   global_keys : GlobalKeyRegistry
   scheduler : SchedulerBinding
+  pipeline : PipelineOwner
   // private fields
 }
 pub fn UiTree::build_display_list(Self) -> @tycho_2d.DisplayList
