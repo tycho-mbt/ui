@@ -55,14 +55,22 @@ pub struct ScrollController {
   offset : Signal[Float]
   priv mut max_extent : Float
   priv mut viewport_extent : Float
+  // M2: item count for grid slivers and scroll physics for the owning viewport.
+  mut item_count : Int
+  physics : &ScrollPhysics
 }
 
 ///|
-pub fn ScrollController::new(initial_offset? : Float = (0.0 : Float)) -> ScrollController {
+pub fn ScrollController::new(
+  initial_offset? : Float = (0.0 : Float),
+  physics? : &ScrollPhysics = ClampingScrollPhysics::new(),
+) -> ScrollController {
   {
     offset: Signal::new(@tmath.max_f((0.0 : Float), initial_offset)),
     max_extent: (0.0 : Float),
     viewport_extent: (400.0 : Float),
+    item_count: 0,
+    physics,
   }
 }
 
@@ -472,6 +480,14 @@ priv enum WidgetKind {
   IntrinsicHeightNode(Widget)
   OffstageNode(Bool, Widget)
   LayoutBuilderNode(Signal[BoxConstraints], (BuildContext, BoxConstraints) -> Widget)
+  // M2 Sliver scrolling widgets.
+  CustomScrollViewNode(ScrollController, Axis, Float, Array[Widget])
+  SliverToBoxAdapterNode(Widget)
+  SliverPaddingNode(EdgeInsets, Widget)
+  SliverFixedExtentListNode(Int, Float, ScrollController, (BuildContext, Int) -> Widget)
+  SliverListNode(Int, Float, ScrollController, (BuildContext, Int) -> Widget)
+  SliverGridNode(Int, Float, Float, Float, ScrollController, (BuildContext, Int) -> Widget)
+  SliverPersistentHeaderNode(Bool, Float, Float, Widget)
   // Open extension point: a user-defined widget driven by the WidgetImpl trait.
   Custom(&WidgetImpl)
 }
@@ -517,6 +533,13 @@ fn WidgetKind::tag(self : WidgetKind) -> Int {
     IntrinsicHeightNode(_) => 30
     OffstageNode(_, _) => 31
     LayoutBuilderNode(_, _) => 32
+    CustomScrollViewNode(_, _, _, _) => 33
+    SliverToBoxAdapterNode(_) => 34
+    SliverPaddingNode(_, _) => 35
+    SliverFixedExtentListNode(_, _, _, _) => 36
+    SliverListNode(_, _, _, _) => 37
+    SliverGridNode(_, _, _, _, _, _) => 38
+    SliverPersistentHeaderNode(_, _, _, _) => 39
     Custom(wimpl) => 2000000 + wimpl.type_id().id
   }
 }
@@ -873,7 +896,13 @@ pub fn list_view_builder(
   controller : ScrollController,
   item_builder : (BuildContext, Int) -> Widget,
 ) -> Widget {
-  { key, kind: WidgetKind::ListViewBuilder(item_count, item_extent, controller, item_builder) }
+  // M2 migration: a thin wrapper over the sliver engine, gaining unified scroll
+  // physics, cache-extent optimization and pinned-header composition.
+  custom_scroll_view(
+    key?=key,
+    controller=controller,
+    [sliver_fixed_extent_list(item_count~, item_extent~, controller, item_builder)],
+  )
 }
 
 ///|
@@ -887,7 +916,13 @@ pub fn single_child_scroll_view(
     Some(c) => c
     None => ScrollController::new()
   }
-  { key, kind: WidgetKind::ScrollViewportNode(ctrl, direction, child) }
+  // M2 migration: viewport + SliverToBoxAdapter sharing the unified ScrollPhysics.
+  custom_scroll_view(
+    key?=key,
+    controller=ctrl,
+    axis=direction,
+    [sliver_to_box_adapter(child)],
+  )
 }
 
 ///|

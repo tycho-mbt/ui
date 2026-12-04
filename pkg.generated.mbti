@@ -50,6 +50,8 @@ pub fn create_effect((BuildContext) -> () -> Unit) -> Connection
 
 pub fn custom_paint(key? : Key, @tycho_2d.Size, (@tycho_2d.Canvas, @tycho_2d.Size) -> Unit) -> Widget
 
+pub fn custom_scroll_view(key? : Key, controller? : ScrollController, axis? : Axis, cache_extent? : Float, Array[Widget]) -> Widget
+
 pub fn custom_widget(&WidgetImpl) -> Widget
 
 pub fn decorated_box(key? : Key, DecoratedProps, child? : Widget) -> Widget
@@ -144,6 +146,18 @@ pub fn sized_box(key? : Key, width? : Float, height? : Float, child? : Widget) -
 
 pub fn slider(key? : Key, Signal[Float], width? : Float) -> Widget
 
+pub fn sliver_fixed_extent_list(key? : Key, item_count~ : Int32, item_extent~ : Float, ScrollController, (BuildContext, Int32) -> Widget) -> Widget
+
+pub fn sliver_grid(key? : Key, cross_count~ : Int32, item_count~ : Int32, main_extent~ : Float, ScrollController, (BuildContext, Int32) -> Widget, main_spacing? : Float, cross_spacing? : Float) -> Widget
+
+pub fn sliver_list(key? : Key, item_count~ : Int32, estimated_item_extent~ : Float, ScrollController, (BuildContext, Int32) -> Widget) -> Widget
+
+pub fn sliver_padding(key? : Key, EdgeInsets, Widget) -> Widget
+
+pub fn sliver_persistent_header(key? : Key, pinned? : Bool, min_extent~ : Float, max_extent~ : Float, Widget) -> Widget
+
+pub fn sliver_to_box_adapter(key? : Key, Widget) -> Widget
+
 pub fn stack(key? : Key, alignment? : Alignment, Array[Widget]) -> Widget
 
 pub fn stateful_widget(key? : Key, type_id~ : Int32, () -> &State) -> Widget
@@ -235,6 +249,11 @@ pub(all) enum Axis {
   Vertical
 }
 
+pub struct BouncingScrollPhysics {
+  // private fields
+}
+pub fn BouncingScrollPhysics::new(stiffness? : Float, damping? : Float, drag_factor? : Float) -> Self
+
 #derive(Eq, @debug.Debug)
 pub(all) struct BoxConstraints {
   min_width : Float
@@ -282,6 +301,11 @@ pub fn BuildContext::use_effect(Self, (Self) -> () -> Unit) -> Connection
 pub fn BuildContext::use_padding_anim(Self, EdgeInsets) -> PaddingAnimState
 pub fn BuildContext::use_signal_bool(Self, initial? : Bool) -> Signal[Bool]
 pub fn BuildContext::use_signal_float(Self, initial? : Float) -> Signal[Float]
+
+pub struct ClampingScrollPhysics {
+  // private fields
+}
+pub fn ClampingScrollPhysics::new(friction? : Float) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) struct ColorScheme {
@@ -632,6 +656,8 @@ pub fn RenderNode::hit_test(Self, @tycho_2d.Point, Array[HitTestEntry]) -> Bool
 pub fn RenderNode::is_repaint_boundary(Self) -> Bool
 pub fn RenderNode::layout(Self, BoxConstraints) -> @tycho_2d.Size
 pub fn RenderNode::layout_count(Self) -> Int32
+pub fn RenderNode::layout_sliver(Self, SliverConstraints) -> SliverGeometry
+pub fn RenderNode::layout_viewport(Self, BoxConstraints) -> @tycho_2d.Size
 pub fn RenderNode::mark_needs_layout(Self, PipelineOwner) -> Unit
 pub fn RenderNode::mark_needs_paint(Self, PipelineOwner) -> Unit
 pub fn RenderNode::relayout_boundary(Self) -> Self?
@@ -672,13 +698,54 @@ pub fn SchedulerBinding::schedule_microtask(Self, () -> Unit) -> Unit
 pub fn SchedulerBinding::tick_transient(Self, Double) -> Unit
 pub fn SchedulerBinding::unregister_ticker(Self, TickerId) -> Unit
 
+#derive(Eq, @debug.Debug)
+pub(all) enum ScrollActivity {
+  Idle
+  Drag
+  Ballistic
+  Driven
+}
+
 pub struct ScrollController {
   offset : Signal[Float]
+  mut item_count : Int32
+  physics : &ScrollPhysics
   // private fields
 }
 pub fn ScrollController::jump_to(Self, Float) -> Unit
-pub fn ScrollController::new(initial_offset? : Float) -> Self
+pub fn ScrollController::new(initial_offset? : Float, physics? : &ScrollPhysics) -> Self
 pub fn ScrollController::scroll_by(Self, Float) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ScrollDirection {
+  Idle
+  Forward
+  Reverse
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ScrollMetrics {
+  pixels : Float
+  min_scroll_extent : Float
+  max_scroll_extent : Float
+  viewport_extent : Float
+}
+pub fn ScrollMetrics::new(Float, Float, Float, Float) -> Self
+pub fn ScrollMetrics::out_of_range(Self) -> Bool
+
+pub struct ScrollPosition {
+  // private fields
+}
+pub fn ScrollPosition::activity(Self) -> ScrollActivity
+pub fn ScrollPosition::apply_user_offset(Self, Float) -> Float
+pub fn ScrollPosition::ballistic_tick(Self, Double) -> Bool
+pub fn ScrollPosition::fling(Self, Float) -> Bool
+pub fn ScrollPosition::jump_to(Self, Float) -> Unit
+pub fn ScrollPosition::metrics(Self) -> ScrollMetrics
+pub fn ScrollPosition::new(initial? : Float, physics? : &ScrollPhysics) -> Self
+pub fn ScrollPosition::pixels(Self) -> Float
+pub fn ScrollPosition::pixels_signal(Self) -> Signal[Float]
+pub fn ScrollPosition::set_metrics(Self, Float, Float, Float) -> Unit
 
 pub(all) struct SemanticsNode {
   id : Int32
@@ -726,6 +793,39 @@ pub fn[T] Signal::version(Self[T]) -> Int32
 pub struct SignalAttachment {
   // private fields
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SliverConstraints {
+  axis : Axis
+  scroll_offset : Float
+  preceding_scroll_extent : Float
+  overlap : Float
+  remaining_paint_extent : Float
+  cross_axis_extent : Float
+  viewport_main_axis_extent : Float
+  cache_origin : Float
+  remaining_cache_extent : Float
+}
+pub fn SliverConstraints::new(axis? : Axis, scroll_offset? : Float, preceding_scroll_extent? : Float, overlap? : Float, remaining_paint_extent? : Float, cross_axis_extent? : Float, viewport_main_axis_extent? : Float, cache_origin? : Float, remaining_cache_extent? : Float) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SliverGeometry {
+  scroll_extent : Float
+  paint_extent : Float
+  paint_origin : Float
+  layout_extent : Float
+  max_paint_extent : Float
+  cache_extent : Float
+  has_visual_overflow : Bool
+}
+pub fn SliverGeometry::new(scroll_extent? : Float, paint_extent? : Float, paint_origin? : Float, layout_extent? : Float, max_paint_extent? : Float, cache_extent? : Float, has_visual_overflow? : Bool) -> Self
+pub fn SliverGeometry::zero() -> Self
+
+pub(all) struct SliverPhysicalParentData {
+  mut paint_offset : @tycho_2d.Point
+  mut layout_offset : Float
+}
+pub fn SliverPhysicalParentData::new() -> Self
 
 pub struct StateBase {
   // private fields
@@ -852,6 +952,12 @@ pub trait RenderObject {
   fn perform_layout(Self, BoxConstraints, RenderChildren) -> @tycho_2d.Size
   fn paint(Self, @tycho_2d.Canvas, RenderChildren) -> Unit
   fn hit_test(Self, @tycho_2d.Point, Array[HitTestEntry], RenderChildren) -> Bool
+}
+
+pub trait ScrollPhysics {
+  fn clamp_pixels(Self, Float, ScrollMetrics) -> Float
+  fn ballistic_acceleration(Self, Float, Float, ScrollMetrics) -> Float
+  fn should_ballistic(Self, Float, ScrollMetrics) -> Bool
 }
 
 pub trait State {

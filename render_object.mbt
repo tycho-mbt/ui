@@ -34,6 +34,14 @@ priv enum RenderKind {
   IntrinsicHeight
   Offstage(Bool)
   LayoutBuilder(Signal[BoxConstraints])
+  // M2 Sliver scrolling engine.
+  SliverViewport(ScrollController, Axis, Float)
+  SliverToBoxAdapter
+  SliverPadding(EdgeInsets)
+  SliverFixedExtentList(Int, Float, ScrollController)
+  SliverList(Int, Float, ScrollController)
+  SliverGrid(Int, Float, Float, Float, ScrollController)
+  SliverPersistentHeader(Bool, Float, Float)
   // Open extension point: a user-defined render object (see render_core.mbt).
   Custom(&RenderObject)
 }
@@ -53,6 +61,8 @@ pub struct RenderNode {
   priv mut text_para : @t2d.Paragraph?
   // ListView active item metadata: (index -> child index in children)
   priv list_indices : Array[Int]
+  // M2 variable-height SliverList measured extents (0 = unmeasured -> estimate).
+  priv sliver_item_extents : Array[Float]
   // M2 incremental pipeline: parent chain, depth and relayout boundary.
   priv mut parent : RenderNode?
   priv mut depth : Int
@@ -81,6 +91,7 @@ fn RenderNode::new(id : Int, kind : RenderKind) -> RenderNode {
     children: [],
     text_para: None,
     list_indices: [],
+    sliver_item_extents: [],
     parent: None,
     depth: 0,
     relayout_boundary: None,
@@ -705,6 +716,25 @@ fn RenderNode::layout_with(
         constraints.constrain(@t2d.Size::zero())
       }
     }
+    RenderKind::SliverViewport(_, _, _) => self.layout_viewport(constraints)
+    RenderKind::SliverToBoxAdapter | RenderKind::SliverPadding(_) =>
+      if self.children.length() > 0 {
+        let csz = self.children[0].layout(constraints)
+        self.children[0].offset = @t2d.Point::zero()
+        csz
+      } else {
+        constraints.constrain(@t2d.Size::zero())
+      }
+    RenderKind::SliverFixedExtentList(_, _, _)
+    | RenderKind::SliverList(_, _, _)
+    | RenderKind::SliverGrid(_, _, _, _, _)
+    | RenderKind::SliverPersistentHeader(_, _, _) =>
+      constraints.constrain(
+        @t2d.Size::new(
+          if constraints.has_bounded_width() { constraints.max_width } else { (0.0 : Float) },
+          if constraints.has_bounded_height() { constraints.max_height } else { (0.0 : Float) },
+        ),
+      )
     RenderKind::Custom(ro) =>
       ro.perform_layout(constraints, RenderChildren::{ nodes: self.children })
   }
@@ -814,7 +844,7 @@ fn RenderNode::paint_subtree_layer(self : RenderNode) -> Layer {
       }
       Layer::Container(all)
     }
-    RenderKind::ClipRect | RenderKind::ListView(_, _, _) | RenderKind::ScrollViewport(_, _) => {
+    RenderKind::ClipRect | RenderKind::ListView(_, _, _) | RenderKind::ScrollViewport(_, _) | RenderKind::SliverViewport(_, _, _) => {
       let kids = self.paint_children_layers()
       Layer::ClipRect(@t2d.Rect::from_size(self.size), kids)
     }
@@ -1110,6 +1140,27 @@ pub fn RenderNode::hit_test(
       true
     }
     RenderKind::ScrollViewport(ctrl, axis) => {
+      let cbs : GestureCallbacks = {
+        ..GestureCallbacks::empty(),
+        on_scroll: Some(fn(dx, dy) {
+          let d = match axis {
+            Axis::Vertical => -dy
+            Axis::Horizontal => if dx != (0.0 : Float) { -dx } else { -dy }
+          }
+          ctrl.scroll_by(d * (42.0 : Float))
+        }),
+        on_drag_update: Some(fn(_p, delta) {
+          let d = match axis {
+            Axis::Vertical => -delta.y
+            Axis::Horizontal => -delta.x
+          }
+          ctrl.scroll_by(d)
+        }),
+      }
+      out.push({ node_id: self.id, local_pos: mapped_pos, callbacks: cbs })
+      true
+    }
+    RenderKind::SliverViewport(ctrl, axis, _) => {
       let cbs : GestureCallbacks = {
         ..GestureCallbacks::empty(),
         on_scroll: Some(fn(dx, dy) {

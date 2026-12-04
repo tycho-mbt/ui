@@ -186,6 +186,13 @@ fn widget_to_render_kind(kind : WidgetKind, theme : ThemeData) -> RenderKind? {
     IntrinsicHeightNode(_) => Some(RenderKind::IntrinsicHeight)
     OffstageNode(off, _) => Some(RenderKind::Offstage(off))
     LayoutBuilderNode(signal, _) => Some(RenderKind::LayoutBuilder(signal))
+    CustomScrollViewNode(ctrl, axis, ce, _) => Some(RenderKind::SliverViewport(ctrl, axis, ce))
+    SliverToBoxAdapterNode(_) => Some(RenderKind::SliverToBoxAdapter)
+    SliverPaddingNode(ins, _) => Some(RenderKind::SliverPadding(ins))
+    SliverFixedExtentListNode(cnt, ext, ctrl, _) => Some(RenderKind::SliverFixedExtentList(cnt, ext, ctrl))
+    SliverListNode(cnt, est, ctrl, _) => Some(RenderKind::SliverList(cnt, est, ctrl))
+    SliverGridNode(cc, me, ms, cs, ctrl, _) => Some(RenderKind::SliverGrid(cc, me, ms, cs, ctrl))
+    SliverPersistentHeaderNode(p, mn, mx, _) => Some(RenderKind::SliverPersistentHeader(p, mn, mx))
     // Custom widgets manage their own render object / children in element_core.
     Custom(_) => None
   }
@@ -220,6 +227,8 @@ fn widget_static_children(kind : WidgetKind) -> Array[Widget] {
         None => []
       }
     Flex(_, _, _, _, _, cs) | Stack(_, cs) | Wrap(_, _, cs) => cs
+    CustomScrollViewNode(_, _, _, slivers) => slivers
+    SliverToBoxAdapterNode(c) | SliverPaddingNode(_, c) | SliverPersistentHeaderNode(_, _, _, c) => [c]
     _ => []
   }
 }
@@ -393,6 +402,91 @@ fn compute_list_window(
 }
 
 ///|
+fn UiTree::rebuild_sliver_list(
+  self : UiTree,
+  e : ElementNode,
+  count : Int,
+  extent : Float,
+  ctrl : ScrollController,
+  item_builder : (BuildContext, Int) -> Widget,
+) -> Unit {
+  self.attach_signal(e, ctrl.offset)
+  let (first, last) = compute_list_window(count, extent, ctrl)
+  e.list_first = first
+  e.list_last = last
+  let item_widgets : Array[Widget] = []
+  let indices : Array[Int] = []
+  let ctx : BuildContext = { elem_id: e.id, theme_ref: e.theme, tree: Some(self), dep_sink: None }
+  for idx = first; idx < last; idx = idx + 1 {
+    let iw = item_builder(ctx, idx)
+    item_widgets.push({ key: Some(Key::IntKey(idx)), kind: iw.kind })
+    indices.push(idx)
+  }
+  self.reconcile_children(e, item_widgets, e.theme)
+  match e.render {
+    Some(rn) => {
+      rn.list_indices.clear()
+      for idx in indices {
+        rn.list_indices.push(idx)
+      }
+    }
+    None => ()
+  }
+}
+
+///|
+fn UiTree::rebuild_sliver_grid(
+  self : UiTree,
+  e : ElementNode,
+  cross_count : Int,
+  main_extent : Float,
+  main_spacing : Float,
+  ctrl : ScrollController,
+  item_builder : (BuildContext, Int) -> Widget,
+) -> Unit {
+  self.attach_signal(e, ctrl.offset)
+  let count = ctrl.item_count
+  let cc = if cross_count > 0 { cross_count } else { 1 }
+  let row_extent = main_extent + main_spacing
+  let vh = if ctrl.viewport_extent > (0.0 : Float) { ctrl.viewport_extent } else { (400.0 : Float) }
+  let sy = ctrl.offset.peek()
+  let first_row = if row_extent > (0.0 : Float) {
+    let r = (sy / row_extent).floor().to_int() - 2
+    if r < 0 { 0 } else { r }
+  } else {
+    0
+  }
+  let last_row = if row_extent > (0.0 : Float) {
+    ((sy + vh) / row_extent).ceil().to_int() + 2
+  } else {
+    1
+  }
+  let first = first_row * cc
+  let last_raw = last_row * cc
+  let last = if last_raw > count { count } else { last_raw }
+  e.list_first = first
+  e.list_last = last
+  let item_widgets : Array[Widget] = []
+  let indices : Array[Int] = []
+  let ctx : BuildContext = { elem_id: e.id, theme_ref: e.theme, tree: Some(self), dep_sink: None }
+  for idx = first; idx < last; idx = idx + 1 {
+    let iw = item_builder(ctx, idx)
+    item_widgets.push({ key: Some(Key::IntKey(idx)), kind: iw.kind })
+    indices.push(idx)
+  }
+  self.reconcile_children(e, item_widgets, e.theme)
+  match e.render {
+    Some(rn) => {
+      rn.list_indices.clear()
+      for idx in indices {
+        rn.list_indices.push(idx)
+      }
+    }
+    None => ()
+  }
+}
+
+///|
 fn link_render_children(rn : RenderNode) -> Unit {
   for c in rn.children {
     c.parent = Some(rn)
@@ -482,6 +576,16 @@ fn UiTree::rebuild_element(self : UiTree, e : ElementNode) -> Unit {
       }
     }
     Custom(wimpl) => self.rebuild_custom(e, wimpl)
+    CustomScrollViewNode(ctrl, _, _, slivers) => {
+      self.attach_signal(e, ctrl.offset)
+      self.reconcile_children(e, slivers, e.theme)
+    }
+    SliverFixedExtentListNode(count, extent, ctrl, item_builder) =>
+      self.rebuild_sliver_list(e, count, extent, ctrl, item_builder)
+    SliverListNode(count, estimate, ctrl, item_builder) =>
+      self.rebuild_sliver_list(e, count, estimate, ctrl, item_builder)
+    SliverGridNode(cc, me, ms, _cs, ctrl, item_builder) =>
+      self.rebuild_sliver_grid(e, cc, me, ms, ctrl, item_builder)
     LayoutBuilderNode(signal, lb_builder) => {
       e.build_marks.clear()
       e.slot_cursor = 0
