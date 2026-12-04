@@ -58,6 +58,10 @@ pub struct ScrollController {
   // M2: item count for grid slivers and scroll physics for the owning viewport.
   mut item_count : Int
   physics : &ScrollPhysics
+  // M2: programmatic animation and ballistic fling state, ticked by the scheduler.
+  priv mut anim : AnimationController?
+  priv mut velocity : Float
+  priv mut ballistic : Bool
 }
 
 ///|
@@ -71,6 +75,9 @@ pub fn ScrollController::new(
     viewport_extent: (400.0 : Float),
     item_count: 0,
     physics,
+    anim: None,
+    velocity: (0.0 : Float),
+    ballistic: false,
   }
 }
 
@@ -88,6 +95,83 @@ pub fn ScrollController::jump_to(self : ScrollController, offset : Float) -> Uni
   if next != self.offset.peek() {
     self.offset.set(next)
   }
+}
+
+///|
+/// Smoothly animate the scroll offset to `target` (M2). Driven by the owning
+/// viewport's scheduler ticker.
+pub fn ScrollController::animate_to(
+  self : ScrollController,
+  target : Float,
+  duration_sec? : Double = 0.25,
+  curve? : Curve = Curve::EaseOut,
+) -> Unit {
+  self.ballistic = false
+  let a = AnimationController::new(
+    initial=self.offset.peek(),
+    duration_sec~,
+    curve~,
+  )
+  a.animate_to(target)
+  self.anim = Some(a)
+}
+
+///|
+/// Start a ballistic fling with the given velocity (px/sec).
+pub fn ScrollController::fling(self : ScrollController, velocity : Float) -> Unit {
+  self.anim = None
+  self.velocity = velocity
+  self.ballistic = true
+}
+
+///|
+pub fn ScrollController::is_active(self : ScrollController) -> Bool {
+  match self.anim {
+    Some(a) => if a.is_animating() { return true }
+    None => ()
+  }
+  self.ballistic
+}
+
+///|
+/// Advance programmatic animation / ballistic fling by `dt_sec`. Returns true
+/// while still active. Called by the viewport's scheduler ticker.
+pub fn ScrollController::tick(self : ScrollController, dt_sec : Double) -> Bool {
+  match self.anim {
+    Some(a) => {
+      if a.is_animating() {
+        let _ = a.tick(dt_sec)
+        let next = @tmath.clamp_f(a.value.peek(), (0.0 : Float), self.max_extent)
+        if next != self.offset.peek() {
+          self.offset.set(next)
+        }
+        if !a.is_animating() {
+          self.anim = None
+        }
+        return true
+      } else {
+        self.anim = None
+      }
+    }
+    None => ()
+  }
+  if self.ballistic {
+    let dt = Float::from_double(dt_sec)
+    let m = ScrollMetrics::new(self.offset.peek(), (0.0 : Float), self.max_extent, self.viewport_extent)
+    let acc = self.physics.ballistic_acceleration(self.offset.peek(), self.velocity, m)
+    self.velocity = self.velocity + acc * dt
+    let next = self.offset.peek() + self.velocity * dt
+    self.offset.set(next)
+    let settled = self.velocity.abs() < (2.0 : Float) && !m.out_of_range()
+    if settled {
+      self.offset.set(self.physics.clamp_pixels(self.offset.peek(), m))
+      self.velocity = (0.0 : Float)
+      self.ballistic = false
+      return false
+    }
+    return true
+  }
+  false
 }
 
 ///|
@@ -480,6 +564,7 @@ priv enum WidgetKind {
   IntrinsicHeightNode(Widget)
   OffstageNode(Bool, Widget)
   LayoutBuilderNode(Signal[BoxConstraints], (BuildContext, BoxConstraints) -> Widget)
+  CustomMultiChildLayoutNode((BoxConstraints, MultiChildLayoutHelper) -> @t2d.Size, Array[Widget])
   // M2 Sliver scrolling widgets.
   CustomScrollViewNode(ScrollController, Axis, Float, Array[Widget])
   SliverToBoxAdapterNode(Widget)
@@ -540,6 +625,7 @@ fn WidgetKind::tag(self : WidgetKind) -> Int {
     IntrinsicHeightNode(_) => 30
     OffstageNode(_, _) => 31
     LayoutBuilderNode(_, _) => 32
+    CustomMultiChildLayoutNode(_, _) => 45
     CustomScrollViewNode(_, _, _, _) => 33
     SliverToBoxAdapterNode(_) => 34
     SliverPaddingNode(_, _) => 35

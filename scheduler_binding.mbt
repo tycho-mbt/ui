@@ -17,6 +17,7 @@ pub struct TickerId {
 pub struct SchedulerBinding {
   priv tickers : Map[Int, (Double) -> Bool]
   priv controllers : Array[AnimationController]
+  priv scroll_controllers : Array[ScrollController]
   priv post_frame_cbs : Array[() -> Unit]
   priv microtasks : Array[() -> Unit]
   priv mut frame_count : Int64
@@ -29,6 +30,7 @@ pub fn SchedulerBinding::new() -> SchedulerBinding {
   {
     tickers: {},
     controllers: [],
+    scroll_controllers: [],
     post_frame_cbs: [],
     microtasks: [],
     frame_count: 0L,
@@ -107,6 +109,21 @@ pub fn SchedulerBinding::detach_controller(
 }
 
 ///|
+/// Attach a scroll controller so its programmatic animation / ballistic fling is
+/// advanced each frame (M2).
+pub fn SchedulerBinding::attach_scroll_controller(
+  self : SchedulerBinding,
+  ctrl : ScrollController,
+) -> Unit {
+  for c in self.scroll_controllers {
+    if physical_equal(c, ctrl) {
+      return
+    }
+  }
+  self.scroll_controllers.push(ctrl)
+}
+
+///|
 pub fn SchedulerBinding::active_ticker_count(self : SchedulerBinding) -> Int {
   self.tickers.length()
 }
@@ -140,6 +157,11 @@ pub fn SchedulerBinding::has_active_animations(self : SchedulerBinding) -> Bool 
       return true
     }
   }
+  for sc in self.scroll_controllers {
+    if sc.is_active() {
+      return true
+    }
+  }
   self.tickers.length() > 0
 }
 
@@ -160,6 +182,9 @@ pub fn SchedulerBinding::tick_transient(
   }
   for c in self.controllers {
     let _ = c.tick(dt_sec)
+  }
+  for sc in self.scroll_controllers {
+    let _ = sc.tick(dt_sec)
   }
 }
 

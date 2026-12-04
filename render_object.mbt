@@ -34,6 +34,7 @@ priv enum RenderKind {
   IntrinsicHeight
   Offstage(Bool)
   LayoutBuilder(Signal[BoxConstraints])
+  CustomMultiChildLayout((BoxConstraints, MultiChildLayoutHelper) -> @t2d.Size)
   // M2 Sliver scrolling engine.
   SliverViewport(ScrollController, Axis, Float)
   SliverToBoxAdapter
@@ -77,6 +78,10 @@ pub struct RenderNode {
   priv mut parent_uses_size : Bool
   priv mut sized_by_parent : Bool
   priv mut layout_count : Int
+  // M2 RepaintBoundary offscreen-cache promotion: consecutive stable frames and
+  // the promoted GPU texture image (blit instead of re-recording the DisplayList).
+  priv mut stable_frames : Int
+  priv mut promoted_image : @t2d.Image2D?
 }
 
 ///|
@@ -105,6 +110,8 @@ fn RenderNode::new(id : Int, kind : RenderKind) -> RenderNode {
     parent_uses_size: true,
     sized_by_parent: false,
     layout_count: 0,
+    stable_frames: 0,
+    promoted_image: None,
   }
 }
 
@@ -723,6 +730,8 @@ fn RenderNode::layout_with(
         constraints.constrain(@t2d.Size::zero())
       }
     }
+    RenderKind::CustomMultiChildLayout(delegate) =>
+      delegate(constraints, MultiChildLayoutHelper::{ nodes: self.children })
     RenderKind::SliverViewport(_, _, _) => self.layout_viewport(constraints)
     RenderKind::GridLayout(_, _, _, _, _) => self.layout_grid(constraints)
     RenderKind::SplitView(_, _, _, _) => self.layout_split(constraints)
@@ -819,12 +828,25 @@ fn paint_decorated_box(
 ///|
 pub fn RenderNode::build_layer(self : RenderNode) -> Layer {
   if self.is_repaint_boundary && !self.needs_paint {
+    self.stable_frames = self.stable_frames + 1
+    match self.promoted_image {
+      Some(img) =>
+        return Layer::Texture(
+          img,
+          @t2d.Rect::new((0.0 : Float), (0.0 : Float), self.size.width, self.size.height),
+          @t2d.Rect::new((0.0 : Float), (0.0 : Float), self.size.width, self.size.height),
+        )
+      None => ()
+    }
     match self.cached_dl {
       Some(dl) => return Layer::Picture(dl)
       None => ()
     }
   }
   self.needs_paint = false
+  // A repaint invalidates any promoted texture and resets stability.
+  self.stable_frames = 0
+  self.promoted_image = None
   let layer = self.paint_subtree_layer()
   if self.is_repaint_boundary {
     let dl = layer.to_display_list()
@@ -833,6 +855,31 @@ pub fn RenderNode::build_layer(self : RenderNode) -> Layer {
   } else {
     layer
   }
+}
+
+///|
+pub fn RenderNode::stable_frames(self : RenderNode) -> Int {
+  self.stable_frames
+}
+
+///|
+pub fn RenderNode::set_promoted_image(self : RenderNode, img : @t2d.Image2D?) -> Unit {
+  self.promoted_image = img
+}
+
+///|
+pub fn RenderNode::promoted_image(self : RenderNode) -> @t2d.Image2D? {
+  self.promoted_image
+}
+
+///|
+pub fn RenderNode::render_id(self : RenderNode) -> Int {
+  self.id
+}
+
+///|
+pub fn RenderNode::cached_display_list(self : RenderNode) -> @t2d.DisplayList? {
+  self.cached_dl
 }
 
 ///|

@@ -69,3 +69,60 @@ pub fn layout_builder(
   let signal = Signal::new(BoxConstraints::tight(@t2d.Size::zero()))
   { key, kind: WidgetKind::LayoutBuilderNode(signal, builder) }
 }
+
+///|
+/// A handle letting a CustomMultiChildLayout delegate lay out and position its
+/// children by index (id).
+pub struct MultiChildLayoutHelper {
+  priv nodes : Array[RenderNode]
+}
+
+///|
+pub fn MultiChildLayoutHelper::count(self : MultiChildLayoutHelper) -> Int {
+  self.nodes.length()
+}
+
+///|
+pub fn MultiChildLayoutHelper::layout_child(
+  self : MultiChildLayoutHelper,
+  id : Int,
+  constraints : BoxConstraints,
+) -> @t2d.Size {
+  self.nodes[id].layout(constraints)
+}
+
+///|
+pub fn MultiChildLayoutHelper::position_child(
+  self : MultiChildLayoutHelper,
+  id : Int,
+  offset : @t2d.Point,
+) -> Unit {
+  self.nodes[id].offset = offset
+}
+
+///|
+pub fn MultiChildLayoutHelper::size_of(
+  self : MultiChildLayoutHelper,
+  id : Int,
+) -> @t2d.Size {
+  self.nodes[id].size
+}
+
+///|
+pub fn MultiChildLayoutHelper::has_child(
+  self : MultiChildLayoutHelper,
+  id : Int,
+) -> Bool {
+  id >= 0 && id < self.nodes.length()
+}
+
+///|
+/// A multi-child layout driven by a delegate that sizes and positions each child
+/// explicitly (Flutter CustomMultiChildLayout).
+pub fn custom_multi_child_layout(
+  key? : Key,
+  delegate : (BoxConstraints, MultiChildLayoutHelper) -> @t2d.Size,
+  children : Array[Widget],
+) -> Widget {
+  { key, kind: WidgetKind::CustomMultiChildLayoutNode(delegate, children) }
+}

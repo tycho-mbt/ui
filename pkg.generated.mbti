@@ -12,6 +12,8 @@ import {
 // Values
 pub const INF : Float = 1.0e30
 
+pub const K_PROMOTION_STABLE_FRAMES : Int32 = 3
+
 pub fn align(key? : Key, Alignment, Widget) -> Widget
 
 pub fn animated_container(key? : Key, width? : Float, height? : Float, color? : @tycho_2d.Color, radius? : Float, pad? : EdgeInsets, duration_sec? : Double, curve? : Curve, child? : Widget) -> Widget
@@ -38,6 +40,8 @@ pub fn clip_rect(key? : Key, Widget) -> Widget
 
 pub fn clip_rrect(key? : Key, Float, Widget) -> Widget
 
+pub fn collect_promotable_boundaries(RenderNode, Array[RenderNode]) -> Unit
+
 pub fn column(key? : Key, main_axis? : MainAxisAlignment, cross_axis? : CrossAxisAlignment, main_size? : MainAxisSize, gap? : Float, Array[Widget]) -> Widget
 
 pub fn constrained_box(key? : Key, BoxConstraints, Widget) -> Widget
@@ -47,6 +51,8 @@ pub fn container(key? : Key, width? : Float, height? : Float, pad? : EdgeInsets,
 pub fn context_menu(key? : Key, Signal[Bool], Signal[@tycho_2d.Point], Array[MenuItem], Widget) -> Widget
 
 pub fn create_effect((BuildContext) -> () -> Unit) -> Connection
+
+pub fn custom_multi_child_layout(key? : Key, (BoxConstraints, MultiChildLayoutHelper) -> @tycho_2d.Size, Array[Widget]) -> Widget
 
 pub fn custom_paint(key? : Key, @tycho_2d.Size, (@tycho_2d.Canvas, @tycho_2d.Size) -> Unit) -> Widget
 
@@ -630,6 +636,15 @@ pub(all) struct MenuItem {
 }
 pub fn MenuItem::new(String, () -> Unit, icon? : IconKind) -> Self
 
+pub struct MultiChildLayoutHelper {
+  // private fields
+}
+pub fn MultiChildLayoutHelper::count(Self) -> Int32
+pub fn MultiChildLayoutHelper::has_child(Self, Int32) -> Bool
+pub fn MultiChildLayoutHelper::layout_child(Self, Int32, BoxConstraints) -> @tycho_2d.Size
+pub fn MultiChildLayoutHelper::position_child(Self, Int32, @tycho_2d.Point) -> Unit
+pub fn MultiChildLayoutHelper::size_of(Self, Int32) -> @tycho_2d.Size
+
 pub struct NavigatorController {
   stack : Signal[Array[RouteEntry]]
   transition : AnimationController
@@ -706,6 +721,7 @@ pub struct RenderNode {
 }
 pub fn RenderNode::build_layer(Self) -> Layer
 pub fn RenderNode::build_semantics(Self, origin? : @tycho_2d.Point) -> SemanticsNode
+pub fn RenderNode::cached_display_list(Self) -> @tycho_2d.DisplayList?
 pub fn RenderNode::compute_baseline(Self, TextBaseline) -> Float?
 pub fn RenderNode::compute_max_intrinsic_height(Self, Float) -> Float
 pub fn RenderNode::compute_max_intrinsic_width(Self, Float) -> Float
@@ -723,8 +739,22 @@ pub fn RenderNode::layout_split(Self, BoxConstraints) -> @tycho_2d.Size
 pub fn RenderNode::layout_viewport(Self, BoxConstraints) -> @tycho_2d.Size
 pub fn RenderNode::mark_needs_layout(Self, PipelineOwner) -> Unit
 pub fn RenderNode::mark_needs_paint(Self, PipelineOwner) -> Unit
+pub fn RenderNode::promoted_image(Self) -> @tycho_2d.Image2D?
 pub fn RenderNode::relayout_boundary(Self) -> Self?
 pub fn RenderNode::render_depth(Self) -> Int32
+pub fn RenderNode::render_id(Self) -> Int32
+pub fn RenderNode::set_promoted_image(Self, @tycho_2d.Image2D?) -> Unit
+pub fn RenderNode::stable_frames(Self) -> Int32
+
+pub struct RepaintBoundaryCache {
+  // private fields
+}
+pub fn RepaintBoundaryCache::entry_count(Self) -> Int32
+pub fn RepaintBoundaryCache::new(budget_bytes? : Int32) -> Self
+pub fn RepaintBoundaryCache::note_use(Self, Int32, Float, Float) -> Array[Int32]
+pub fn RepaintBoundaryCache::release(Self, Int32) -> Unit
+pub fn RepaintBoundaryCache::should_promote(Int32) -> Bool
+pub fn RepaintBoundaryCache::used_bytes(Self) -> Int32
 
 pub(all) struct RichSpan {
   text : String
@@ -748,6 +778,7 @@ pub fn SchedulerBinding::active_controller_count(Self) -> Int32
 pub fn SchedulerBinding::active_ticker_count(Self) -> Int32
 pub fn SchedulerBinding::add_post_frame_callback(Self, () -> Unit) -> Unit
 pub fn SchedulerBinding::attach_controller(Self, AnimationController) -> Unit
+pub fn SchedulerBinding::attach_scroll_controller(Self, ScrollController) -> Unit
 pub fn SchedulerBinding::detach_controller(Self, AnimationController) -> Unit
 pub fn SchedulerBinding::flush_microtasks(Self) -> Unit
 pub fn SchedulerBinding::flush_post_frame(Self) -> Unit
@@ -775,9 +806,13 @@ pub struct ScrollController {
   physics : &ScrollPhysics
   // private fields
 }
+pub fn ScrollController::animate_to(Self, Float, duration_sec? : Double, curve? : Curve) -> Unit
+pub fn ScrollController::fling(Self, Float) -> Unit
+pub fn ScrollController::is_active(Self) -> Bool
 pub fn ScrollController::jump_to(Self, Float) -> Unit
 pub fn ScrollController::new(initial_offset? : Float, physics? : &ScrollPhysics) -> Self
 pub fn ScrollController::scroll_by(Self, Float) -> Unit
+pub fn ScrollController::tick(Self, Double) -> Bool
 
 #derive(Eq, @debug.Debug)
 pub(all) enum ScrollDirection {

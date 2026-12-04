@@ -101,6 +101,7 @@ pub struct AppRunner {
   priv mut last_stats : FrameStats
   priv mut last_gpu_ms : Double
   priv clear_color : @t2d.Color
+  priv repaint_cache : RepaintBoundaryCache
 }
 
 ///|
@@ -130,6 +131,7 @@ pub fn AppRunner::new(
     },
     last_gpu_ms: 0.0,
     clear_color,
+    repaint_cache: RepaintBoundaryCache::new(),
   }
 }
 
@@ -172,6 +174,8 @@ pub fn AppRunner::pump_frame(
   }
   let t2 = @rhi.Swapchain::time()
   let base_dl = self.tree.build_display_list()
+  // M2: promote stable repaint boundaries to offscreen GPU textures (best-effort).
+  self.promote_repaint_boundaries()
   let dl = if self.inspector_enabled {
     let c = @t2d.Canvas::new()
     c.draw_display_list(base_dl)
@@ -192,6 +196,44 @@ pub fn AppRunner::pump_frame(
     render_count: self.tree.render_count(),
   }
   dl
+}
+
+///|
+// Rasterize eligible stable repaint boundaries into offscreen textures so later
+// frames blit a single quad instead of re-recording the DisplayList. Best-effort:
+// any RHI failure leaves the DisplayList cache path intact.
+fn AppRunner::promote_repaint_boundaries(self : AppRunner) -> Unit {
+  let root = match self.tree.render_root() {
+    Some(r) => r
+    None => return
+  }
+  let candidates : Array[RenderNode] = []
+  collect_promotable_boundaries(root, candidates)
+  for rn in candidates {
+    let dl = match rn.cached_display_list() {
+      Some(d) => d
+      None => continue
+    }
+    let w = @tmath.max_f((1.0 : Float), rn.size.width).to_int()
+    let h = @tmath.max_f((1.0 : Float), rn.size.height).to_int()
+    try {
+      let tex = self.dev.create_texture_format(
+        w,
+        h,
+        @rhi.TextureFormat::RGBA8,
+        Bytes::make(0, b'\x00'),
+      )
+      self.renderer.render_offscreen(tex, dl)
+      rn.set_promoted_image(Some(@t2d.Image2D::from_texture(tex)))
+      let evicted = self.repaint_cache.note_use(rn.render_id(), rn.size.width, rn.size.height)
+      for _id in evicted {
+        // Evicted entries fall back to the DisplayList path on next repaint.
+        ()
+      }
+    } catch {
+      _ => ()
+    }
+  }
 }
 
 ///|

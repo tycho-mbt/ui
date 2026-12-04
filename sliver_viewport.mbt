@@ -216,9 +216,9 @@ pub fn RenderNode::layout_sliver(
       )
     }
     RenderKind::SliverFixedExtentList(count, extent, _) =>
-      self.layout_sliver_list(count, extent, sc, false)
-    RenderKind::SliverList(count, estimate, _) =>
-      self.layout_sliver_list(count, estimate, sc, true)
+      self.layout_sliver_list(count, extent, sc, false, None)
+    RenderKind::SliverList(count, estimate, ctrl) =>
+      self.layout_sliver_list(count, estimate, sc, true, Some(ctrl))
     RenderKind::SliverGrid(cross_count, main_extent, main_spacing, cross_spacing, ctrl) =>
       self.layout_sliver_grid(cross_count, main_extent, main_spacing, cross_spacing, ctrl.item_count, sc)
     RenderKind::SliverPersistentHeader(pinned, min_extent, max_extent) => {
@@ -255,6 +255,7 @@ fn RenderNode::layout_sliver_list(
   estimate : Float,
   sc : SliverConstraints,
   variable : Bool,
+  ctrl : ScrollController?,
 ) -> SliverGeometry {
   let axis = sc.axis
   // Prefix offset of each materialized item.
@@ -290,7 +291,17 @@ fn RenderNode::layout_sliver_list(
       while self.sliver_item_extents.length() <= idx {
         self.sliver_item_extents.push((0.0 : Float))
       }
-      self.sliver_item_extents[idx] = sliver_main(csz, axis)
+      let measured = sliver_main(csz, axis)
+      let old = self.sliver_item_extents[idx]
+      // scroll_offset_correction: when an item above the viewport changes height,
+      // shift the scroll position so visible content does not jump.
+      if old > (0.0 : Float) && measured != old && prefix < sc.scroll_offset {
+        match ctrl {
+          Some(c) => c.offset.set(c.offset.peek() + (measured - old))
+          None => ()
+        }
+      }
+      self.sliver_item_extents[idx] = measured
     }
     child.offset = sliver_point(prefix - sc.scroll_offset, (0.0 : Float), axis)
     prefix = prefix + e
