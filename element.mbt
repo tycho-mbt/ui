@@ -14,8 +14,9 @@ pub struct ElementNode {
   // Live signal subscriptions owned by this element; dropped on unmount and on
   // rebuild when the element no longer reads the signal.
   priv subs : Array[SignalAttachment]
-  // Signal ids read during the current build pass (used to prune stale subs).
-  priv build_marks : Array[Int]
+  // Signal identity tokens read during the current build pass (used to prune
+  // stale subs).
+  priv build_marks : Array[Ref[Int]]
   // ListView virtualization window cache
   priv mut list_first : Int
   priv mut list_last : Int
@@ -30,11 +31,13 @@ pub struct UiTree {
   priv default_theme : ThemeData
   priv active_text_controllers : Array[TextController]
   focus : FocusManager
+  // Per-tree reactive runtime (batch / untrack / deferred marks). No globals.
+  reactive : ReactiveRuntime
 }
 
 ///|
 pub fn UiTree::new(theme? : ThemeData = ThemeData::dark()) -> UiTree {
-  {
+  let tree : UiTree = {
     root: None,
     by_id: {},
     dirty_ids: [],
@@ -42,7 +45,10 @@ pub fn UiTree::new(theme? : ThemeData = ThemeData::dark()) -> UiTree {
     default_theme: theme,
     active_text_controllers: [],
     focus: FocusManager::new(),
+    reactive: ReactiveRuntime::new(),
   }
+  tree.reactive.set_mark_sink(fn(id) { tree.mark_dirty(id) })
+  tree
 }
 
 ///|
@@ -172,9 +178,9 @@ fn widget_static_children(kind : WidgetKind) -> Array[Widget] {
 }
 
 ///|
-fn contains_int(arr : Array[Int], v : Int) -> Bool {
-  for x in arr {
-    if x == v {
+fn marks_contain_token(marks : Array[Ref[Int]], v : Ref[Int]) -> Bool {
+  for x in marks {
+    if physical_equal(x, v) {
       return true
     }
   }
@@ -182,9 +188,9 @@ fn contains_int(arr : Array[Int], v : Int) -> Bool {
 }
 
 ///|
-fn find_attachment(subs : Array[SignalAttachment], signal_id : Int) -> Bool {
+fn find_attachment(subs : Array[SignalAttachment], token : Ref[Int]) -> Bool {
   for s in subs {
-    if s.signal_id() == signal_id {
+    if s.matches(token) {
       return true
     }
   }
@@ -199,14 +205,15 @@ fn[T] UiTree::attach_signal(
   e : ElementNode,
   sig : Signal[T],
 ) -> Unit {
-  let sid = sig.id()
-  if find_attachment(e.subs, sid) {
+  let token = sig.token()
+  if find_attachment(e.subs, token) {
     return
   }
   let elem_id = e.id
-  sig.subscribe_element(elem_id, fn(dirty_id) { self.mark_dirty(dirty_id) })
+  let rt = self.reactive
+  sig.subscribe_element(elem_id, fn(dirty_id) { rt.notify(dirty_id) })
   e.subs.push({
-    signal_id: sid,
+    token,
     drop: fn() { sig.unsubscribe_element(elem_id) },
   })
 }
@@ -228,11 +235,14 @@ fn[T] UiTree::track_signal(
   elem_id : Int,
   sig : Signal[T],
 ) -> Unit {
+  if self.reactive.is_untracked() {
+    return
+  }
   match self.by_id.get(elem_id) {
     Some(e) => {
-      let sid = sig.id()
-      if !contains_int(e.build_marks, sid) {
-        e.build_marks.push(sid)
+      let token = sig.token()
+      if !marks_contain_token(e.build_marks, token) {
+        e.build_marks.push(token)
       }
       self.attach_signal(e, sig)
     }
@@ -245,7 +255,7 @@ fn[T] UiTree::track_signal(
 fn prune_signals(e : ElementNode) -> Unit {
   let kept : Array[SignalAttachment] = []
   for sub in e.subs {
-    if contains_int(e.build_marks, sub.signal_id()) {
+    if marks_contain_token(e.build_marks, sub.token) {
       kept.push(sub)
     } else {
       (sub.drop)()
@@ -279,9 +289,9 @@ fn UiTree::unmount_node(self : UiTree, e : ElementNode) -> Unit {
 ///|
 fn UiTree::remove_text_controller(self : UiTree, ctrl : TextController) -> Unit {
   let kept : Array[TextController] = []
-  let key = ctrl.text.id()
+  let key = ctrl.text.token()
   for tc in self.active_text_controllers {
-    if tc.text.id() != key {
+    if !physical_equal(tc.text.token(), key) {
       kept.push(tc)
     }
   }
@@ -422,7 +432,7 @@ fn UiTree::rebuild_element(self : UiTree, e : ElementNode) -> Unit {
   match e.widget.kind {
     Builder(_, build_fn) => {
       e.build_marks.clear()
-      let ctx : BuildContext = { elem_id: e.id, theme_ref: e.theme, tree: Some(self) }
+      let ctx : BuildContext = { elem_id: e.id, theme_ref: e.theme, tree: Some(self), dep_sink: None }
       let built = build_fn(ctx)
       prune_signals(e)
       self.reconcile_children(e, [built], e.theme)
@@ -435,7 +445,7 @@ fn UiTree::rebuild_element(self : UiTree, e : ElementNode) -> Unit {
       e.list_last = last
       let item_widgets : Array[Widget] = []
       let indices : Array[Int] = []
-      let ctx : BuildContext = { elem_id: e.id, theme_ref: e.theme, tree: Some(self) }
+      let ctx : BuildContext = { elem_id: e.id, theme_ref: e.theme, tree: Some(self), dep_sink: None }
       for idx = first; idx < last; idx = idx + 1 {
         let iw = item_builder(ctx, idx)
         item_widgets.push({ key: Some(Key::IntKey(idx)), kind: iw.kind })
@@ -631,7 +641,7 @@ pub fn UiTree::clear_text_focus_except(
 ) -> Unit {
   for tc in self.active_text_controllers {
     let stay = match keep {
-      Some(k) => tc.text.id() == k.text.id()
+      Some(k) => physical_equal(tc.text.token(), k.text.token())
       None => false
     }
     if !stay && tc.focused.peek() {

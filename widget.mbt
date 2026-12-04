@@ -19,6 +19,27 @@ pub struct BuildContext {
   // Owning tree, used to register signal dependencies against `elem_id`.
   // `None` for detached/spy contexts (e.g. building outside a mounted tree).
   priv tree : UiTree?
+  // Active computed/effect dependency collector. `None` during ordinary builds;
+  // set by `Computed::get` / `Effect::run` to flatten signal reads.
+  priv dep_sink : Ref[Array[Dep]]?
+}
+
+///|
+fn BuildContext::dep_sink(self : BuildContext) -> Ref[Array[Dep]]? {
+  self.dep_sink
+}
+
+///|
+fn BuildContext::with_dep_sink(
+  self : BuildContext,
+  sink : Ref[Array[Dep]],
+) -> BuildContext {
+  {
+    elem_id: self.elem_id,
+    theme_ref: self.theme_ref,
+    tree: self.tree,
+    dep_sink: Some(sink),
+  }
 }
 
 ///|

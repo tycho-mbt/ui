@@ -6,6 +6,7 @@ import {
   "laplaceliu/tycho/rhi",
   "laplaceliu/tycho_2d",
   "moonbitlang/core/debug",
+  "moonbitlang/core/ref",
 }
 
 // Values
@@ -42,6 +43,8 @@ pub fn constrained_box(key? : Key, BoxConstraints, Widget) -> Widget
 pub fn container(key? : Key, width? : Float, height? : Float, pad? : EdgeInsets, decoration? : DecoratedProps, alignment? : Alignment, child? : Widget) -> Widget
 
 pub fn context_menu(key? : Key, Signal[Bool], Signal[@tycho_2d.Point], Array[MenuItem], Widget) -> Widget
+
+pub fn create_effect((BuildContext) -> () -> Unit) -> Connection
 
 pub fn custom_paint(key? : Key, @tycho_2d.Size, (@tycho_2d.Canvas, @tycho_2d.Size) -> Unit) -> Widget
 
@@ -253,6 +256,12 @@ pub struct Computed[T] {
 pub fn[T] Computed::get(Self[T], BuildContext) -> T
 pub fn[T] Computed::new((BuildContext) -> T) -> Self[T]
 
+pub struct Connection {
+  // private fields
+}
+pub fn Connection::disconnect(Self) -> Unit
+pub fn Connection::is_active(Self) -> Bool
+
 #derive(Eq, @debug.Debug)
 pub(all) enum CrossAxisAlignment {
   Start
@@ -300,6 +309,10 @@ pub fn EdgeInsets::only(left? : Float, top? : Float, right? : Float, bottom? : F
 pub fn EdgeInsets::symmetric(horizontal? : Float, vertical? : Float) -> Self
 pub fn EdgeInsets::vertical(Self) -> Float
 pub fn EdgeInsets::zero() -> Self
+
+pub struct Effect {
+  // private fields
+}
 
 pub(all) struct ElementId {
   id : Int32
@@ -474,6 +487,17 @@ pub(all) enum PointerEvent {
   Scroll(@tycho_2d.Point, Float, Float)
 }
 
+pub struct ReactiveRuntime {
+  // private fields
+}
+pub fn[R] ReactiveRuntime::batch(Self, () -> R) -> R
+pub fn ReactiveRuntime::create_effect(Self, (BuildContext) -> () -> Unit) -> Connection
+pub fn ReactiveRuntime::is_untracked(Self) -> Bool
+pub fn ReactiveRuntime::new() -> Self
+pub fn ReactiveRuntime::notify(Self, Int32) -> Unit
+pub fn ReactiveRuntime::set_mark_sink(Self, (Int32) -> Unit) -> Unit
+pub fn[R] ReactiveRuntime::untrack(Self, () -> R) -> R
+
 pub struct RenderNode {
   // private fields
 }
@@ -535,21 +559,24 @@ pub(all) struct ShortcutBinding {
 pub struct Signal[T] {
   // private fields
 }
+pub fn[T] Signal::connect(Self[T], (T) -> Unit) -> Connection
 pub fn[T] Signal::get(Self[T], BuildContext) -> T
-pub fn[T] Signal::id(Self[T]) -> Int32
+pub fn[T] Signal::listener_count(Self[T]) -> Int32
 pub fn[T] Signal::new(T) -> Self[T]
 pub fn[T] Signal::on_change(Self[T], () -> Unit) -> Unit
 pub fn[T] Signal::peek(Self[T]) -> T
 pub fn[T] Signal::set(Self[T], T) -> Unit
+pub fn[T : Eq] Signal::set_eq(Self[T], T) -> Bool
 pub fn[T] Signal::subscribe_element(Self[T], Int32, (Int32) -> Unit) -> Unit
 pub fn[T] Signal::subscriber_count(Self[T]) -> Int32
+pub fn[T] Signal::token(Self[T]) -> @ref.Ref[Int32]
 pub fn[T] Signal::unsubscribe_element(Self[T], Int32) -> Unit
 pub fn[T] Signal::update(Self[T], (T) -> T) -> Unit
+pub fn[T] Signal::version(Self[T]) -> Int32
 
 pub struct SignalAttachment {
   // private fields
 }
-pub fn SignalAttachment::signal_id(Self) -> Int32
 
 pub struct TextController {
   text : Signal[String]
@@ -595,6 +622,7 @@ pub fn ThemeData::light(font? : @tycho_2d.FontFace) -> Self
 
 pub struct UiTree {
   focus : FocusManager
+  reactive : ReactiveRuntime
   // private fields
 }
 pub fn UiTree::build_display_list(Self) -> @tycho_2d.DisplayList
