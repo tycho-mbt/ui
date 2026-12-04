@@ -29,7 +29,7 @@ pub struct GlobalKey {
 pub fn GlobalKey::new() -> GlobalKey {
   let id = g_next_global_key_id.val
   g_next_global_key_id.val = id + 1
-  { id }
+  GlobalKey::{ id }
 }
 
 ///|

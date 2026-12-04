@@ -585,7 +585,7 @@ pub fn BuildContext::depend_on_inherited(
 fn inherited_map_for(parent : ElementNode?) -> Map[TypeId, ElementNode] {
   match parent {
     Some(p) => p.inherited_map
-    None => {}
+    None => Map::new()
   }
 }
 
@@ -608,7 +608,7 @@ fn UiTree::mount_custom(
         None => ()
       }
     WidgetCategory::Inherited => {
-      let m : Map[TypeId, ElementNode] = {}
+      let m : Map[TypeId, ElementNode] = Map::new()
       for (k, v) in e.inherited_map {
         m[k] = v
       }
@@ -817,7 +817,7 @@ fn UiTree::update_children(
   }
 
   // 3. Middle old segment: index keyed children, keep unkeyed in a pool.
-  let keyed : Map[Key, ElementNode] = {}
+  let keyed : Map[Key, ElementNode] = Map::new()
   let unkeyed : Array[ElementNode] = []
   let used_middle = Array::make(old_n, false)
   for i = old_start; i <= old_end; i = i + 1 {

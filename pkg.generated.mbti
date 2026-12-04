@@ -568,7 +568,6 @@ pub fn ReactiveRuntime::set_mark_sink(Self, (Int32) -> Unit) -> Unit
 pub fn[R] ReactiveRuntime::untrack(Self, () -> R) -> R
 
 pub struct RenderBox {
-  // private fields
 }
 pub fn RenderBox::new() -> Self
 
@@ -686,6 +685,7 @@ pub struct SignalAttachment {
 pub struct StateBase {
   // private fields
 }
+pub fn StateBase::new((BuildContext) -> Widget) -> Self
 
 pub struct TextController {
   text : Signal[String]

@@ -8,9 +8,10 @@
 //   2 microtasks -> 3 build -> 4 layout -> 5 paint -> 6 finalize/post-frame.
 
 ///|
+#derive(Eq, Hash)
 pub struct TickerId {
   id : Int
-} derive(Eq, Hash)
+}
 
 ///|
 pub struct SchedulerBinding {
@@ -47,7 +48,7 @@ pub fn SchedulerBinding::register_ticker(
   self.next_ticker_id = id + 1
   self.tickers[id] = cb
   self.needs_frame = true
-  { id }
+  TickerId::{ id }
 }
 
 ///|

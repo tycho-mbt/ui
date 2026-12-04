@@ -13,9 +13,10 @@
 ///|
 /// Stable type identity used by the diff to decide whether an element can be
 /// reused for a new widget.
+#derive(Eq, Hash, Debug)
 pub(all) struct TypeId {
   id : Int
-} derive(Eq, Hash, Debug)
+}
 
 ///|
 pub(all) enum WidgetCategory {
@@ -41,6 +42,11 @@ pub trait State {
 /// `build` (and any hook) by implementing `State` on your own struct.
 pub struct StateBase {
   priv build_fn : (BuildContext) -> Widget
+}
+
+///|
+pub fn StateBase::new(build_fn : (BuildContext) -> Widget) -> StateBase {
+  { build_fn }
 }
 
 ///|

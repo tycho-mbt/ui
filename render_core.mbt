@@ -96,25 +96,22 @@ pub trait RenderObject {
 /// constraints, paints it, and forwards hit-tests. Custom boxes can wrap this or
 /// implement `RenderObject` directly for full control.
 pub struct RenderBox {
-  priv mut size : @t2d.Size
 }
 
 ///|
 pub fn RenderBox::new() -> RenderBox {
-  { size: @t2d.Size::zero() }
+  RenderBox::{}
 }
 
 ///|
-impl RenderObject for RenderBox with perform_layout(self, constraints, children) {
-  let sz = if children.count() > 0 {
+impl RenderObject for RenderBox with perform_layout(_self, constraints, children) {
+  if children.count() > 0 {
     let csz = children.layout_child(0, constraints)
     children.set_offset(0, @t2d.Point::zero())
     csz
   } else {
     constraints.constrain(@t2d.Size::zero())
   }
-  self.size = sz
-  sz
 }
 
 ///|
