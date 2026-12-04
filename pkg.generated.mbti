@@ -66,6 +66,8 @@ pub fn fitted_box(key? : Key, fit? : BoxFit, alignment? : Alignment, Widget) -> 
 
 pub fn flexible(key? : Key, flex? : Int32, fit? : FlexFit, Widget) -> Widget
 
+pub fn follower_layer(key? : Key, LayerLink, offset? : @tycho_2d.Point, Widget) -> Widget
+
 pub fn fractionally_sized_box(key? : Key, width_factor? : Float, height_factor? : Float, alignment? : Alignment, Widget) -> Widget
 
 pub fn frosted_dialog(key? : Key, String, Widget, () -> Unit, width? : Float) -> Widget
@@ -92,6 +94,8 @@ pub fn intrinsic_width(key? : Key, Widget) -> Widget
 pub fn layout_builder(key? : Key, (BuildContext, BoxConstraints) -> Widget) -> Widget
 
 pub fn layout_inspector(key? : Key, Signal[Bool], Widget) -> Widget
+
+pub fn leader_layer(key? : Key, LayerLink, Widget) -> Widget
 
 pub fn lerp_color(@tycho_2d.Color, @tycho_2d.Color, Float) -> @tycho_2d.Color
 
@@ -177,6 +181,8 @@ pub fn text(key? : Key, String, size? : Float, color? : @tycho_2d.Color, font? :
 pub fn text_button(key? : Key, String, () -> Unit, color? : @tycho_2d.Color, pad? : EdgeInsets) -> Widget
 
 pub fn text_field(key? : Key, TextController, placeholder? : String, width? : Float, font_size? : Float) -> Widget
+
+pub fn texture_view(key? : Key, @rhi.Texture, Float, Float) -> Widget
 
 pub fn theme_provider(key? : Key, ThemeData, Widget) -> Widget
 
@@ -329,6 +335,27 @@ pub(all) struct ColorScheme {
 }
 pub fn ColorScheme::dark() -> Self
 pub fn ColorScheme::light() -> Self
+
+pub enum CompositingLayer {
+  Container(LayerMeta, Array[CompositingLayer])
+  Offset(LayerMeta, Float, Float, Array[CompositingLayer])
+  Transform(LayerMeta, @tycho_2d.Matrix3, Array[CompositingLayer])
+  ClipRect(LayerMeta, @tycho_2d.Rect, Array[CompositingLayer])
+  ClipRRect(LayerMeta, @tycho_2d.RRect, Array[CompositingLayer])
+  ClipPath(LayerMeta, @tycho_2d.Path, Array[CompositingLayer])
+  Opacity(LayerMeta, Float, Array[CompositingLayer])
+  ColorFilter(LayerMeta, @tycho_2d.ColorFilter, Array[CompositingLayer])
+  ShaderMask(LayerMeta, @tycho_2d.Shader2D, @tycho_2d.Rect, Array[CompositingLayer])
+  BackdropFilter(LayerMeta, @tycho_2d.Rect, @tycho_2d.ImageFilter, Array[CompositingLayer])
+  Leader(LayerMeta, LayerLink, Array[CompositingLayer])
+  Follower(LayerMeta, LayerLink, @tycho_2d.Point, Array[CompositingLayer])
+  Picture(LayerMeta, @tycho_2d.DisplayList)
+  Texture(LayerMeta, @tycho_2d.Image2D, @tycho_2d.Rect, @tycho_2d.Rect)
+}
+pub fn CompositingLayer::compute_damage(Self, @tycho_2d.Matrix3) -> @tycho_2d.Rect?
+pub fn CompositingLayer::emit_to_canvas(Self, @tycho_2d.Canvas) -> Unit
+pub fn CompositingLayer::emit_with(Self, @tycho_2d.Canvas, @tycho_2d.Matrix3) -> Unit
+pub fn CompositingLayer::to_display_list(Self) -> @tycho_2d.DisplayList
 
 pub struct Computed[T] {
   // private fields
@@ -554,12 +581,31 @@ pub enum Layer {
   Transform(@tycho_2d.Matrix3, Array[Layer])
   ClipRect(@tycho_2d.Rect, Array[Layer])
   ClipRRect(@tycho_2d.RRect, Array[Layer])
+  ClipPath(@tycho_2d.Path, Array[Layer])
   Opacity(Float, Array[Layer])
+  ColorFilter(@tycho_2d.ColorFilter, Array[Layer])
+  ShaderMask(@tycho_2d.Shader2D, @tycho_2d.Rect, Array[Layer])
   BackdropFilter(@tycho_2d.Rect, @tycho_2d.ImageFilter, Array[Layer])
+  Leader(LayerLink, Array[Layer])
+  Follower(LayerLink, @tycho_2d.Point, Array[Layer])
   Picture(@tycho_2d.DisplayList)
+  Texture(@tycho_2d.Image2D, @tycho_2d.Rect, @tycho_2d.Rect)
 }
 pub fn Layer::emit_to_canvas(Self, @tycho_2d.Canvas) -> Unit
+pub fn Layer::to_compositing(Self) -> CompositingLayer
 pub fn Layer::to_display_list(Self) -> @tycho_2d.DisplayList
+
+pub struct LayerLink {
+  // private fields
+}
+pub fn LayerLink::leader_size(Self) -> @tycho_2d.Size
+pub fn LayerLink::leader_transform(Self) -> @tycho_2d.Matrix3
+pub fn LayerLink::new() -> Self
+
+pub(all) struct LayerMeta {
+  mut world_bounds : @tycho_2d.Rect
+}
+pub fn LayerMeta::new() -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) enum MainAxisAlignment {
@@ -930,9 +976,11 @@ pub struct UiTree {
   pipeline : PipelineOwner
   // private fields
 }
+pub fn UiTree::build_compositing_layer(Self) -> CompositingLayer?
 pub fn UiTree::build_display_list(Self) -> @tycho_2d.DisplayList
 pub fn UiTree::build_semantics_tree(Self) -> SemanticsNode?
 pub fn UiTree::clear_text_focus_except(Self, TextController?) -> Unit
+pub fn UiTree::compute_damage_rect(Self) -> @tycho_2d.Rect?
 pub fn UiTree::cycle_text_focus(Self, Bool) -> Unit
 pub fn UiTree::debug_paint_inspector(Self, @tycho_2d.Canvas) -> Unit
 pub fn UiTree::element_count(Self) -> Int32

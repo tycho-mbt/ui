@@ -8,68 +8,22 @@ pub enum Layer {
   Transform(@t2d.Matrix3, Array[Layer])
   ClipRect(@t2d.Rect, Array[Layer])
   ClipRRect(@t2d.RRect, Array[Layer])
+  ClipPath(@t2d.Path, Array[Layer])
   Opacity(Float, Array[Layer])
+  ColorFilter(@t2d.ColorFilter, Array[Layer])
+  ShaderMask(@t2d.Shader2D, @t2d.Rect, Array[Layer])
   BackdropFilter(@t2d.Rect, @t2d.ImageFilter, Array[Layer])
+  Leader(LayerLink, Array[Layer])
+  Follower(LayerLink, @t2d.Point, Array[Layer])
   Picture(@t2d.DisplayList)
+  Texture(@t2d.Image2D, @t2d.Rect, @t2d.Rect)
 }
 
 ///|
 pub fn Layer::emit_to_canvas(self : Layer, canvas : @t2d.Canvas) -> Unit {
-  match self {
-    Container(children) =>
-      for c in children {
-        c.emit_to_canvas(canvas)
-      }
-    Offset(dx, dy, children) => {
-      let _ = canvas.save()
-      canvas.translate(dx, dy)
-      for c in children {
-        c.emit_to_canvas(canvas)
-      }
-      canvas.restore()
-    }
-    Transform(mat, children) => {
-      let _ = canvas.save()
-      canvas.concat(mat)
-      for c in children {
-        c.emit_to_canvas(canvas)
-      }
-      canvas.restore()
-    }
-    ClipRect(r, children) => {
-      let _ = canvas.save()
-      canvas.clip_rect(r)
-      for c in children {
-        c.emit_to_canvas(canvas)
-      }
-      canvas.restore()
-    }
-    ClipRRect(rr, children) => {
-      let _ = canvas.save()
-      canvas.clip_rrect(rr)
-      for c in children {
-        c.emit_to_canvas(canvas)
-      }
-      canvas.restore()
-    }
-    Opacity(alpha, children) => {
-      let _ = canvas.save_layer(
-        paint=@t2d.Paint::fill(@t2d.Color::rgba((1.0 : Float), (1.0 : Float), (1.0 : Float), alpha)),
-      )
-      for c in children {
-        c.emit_to_canvas(canvas)
-      }
-      canvas.restore()
-    }
-    BackdropFilter(bounds, filter, children) => {
-      let _ = canvas.save_backdrop_layer(bounds, filter)
-      for c in children {
-        c.emit_to_canvas(canvas)
-      }
-      canvas.restore()
-    }
-    Picture(dl) => canvas.draw_display_list(dl)
-  }
+  // Delegate to the retained compositing tree (M2), which handles transform
+  // accumulation, Leader/Follower anchoring, texture blits and damage bounds.
+  self.to_compositing().emit_to_canvas(canvas)
 }
 
 ///|

@@ -195,6 +195,9 @@ fn widget_to_render_kind(kind : WidgetKind, theme : ThemeData) -> RenderKind? {
     SliverPersistentHeaderNode(p, mn, mx, _) => Some(RenderKind::SliverPersistentHeader(p, mn, mx))
     GridLayoutNode(cols, rows, rg, cg, placements, _) => Some(RenderKind::GridLayout(cols, rows, rg, cg, placements))
     SplitViewNode(axis, ctrl, mins, handle, _) => Some(RenderKind::SplitView(axis, ctrl, mins, handle))
+    TextureViewNode(img, src, dst) => Some(RenderKind::TextureLayer(img, src, dst))
+    LeaderLayerNode(link, _) => Some(RenderKind::LeaderLayer(link))
+    FollowerLayerNode(link, offset, _) => Some(RenderKind::FollowerLayer(link, offset))
     // Custom widgets manage their own render object / children in element_core.
     Custom(_) => None
   }
@@ -232,6 +235,7 @@ fn widget_static_children(kind : WidgetKind) -> Array[Widget] {
     CustomScrollViewNode(_, _, _, slivers) => slivers
     SliverToBoxAdapterNode(c) | SliverPaddingNode(_, c) | SliverPersistentHeaderNode(_, _, _, c) => [c]
     GridLayoutNode(_, _, _, _, _, cs) | SplitViewNode(_, _, _, _, cs) => cs
+    LeaderLayerNode(_, c) | FollowerLayerNode(_, _, c) => [c]
     _ => []
   }
 }
@@ -775,6 +779,24 @@ pub fn UiTree::build_display_list(self : UiTree) -> @t2d.DisplayList {
   match self.render_root() {
     Some(r) => r.build_layer().to_display_list()
     None => @t2d.Canvas::new().finish()
+  }
+}
+
+///|
+/// Build the retained compositing layer tree (M2) for culling / damage / anchoring.
+pub fn UiTree::build_compositing_layer(self : UiTree) -> CompositingLayer? {
+  match self.render_root() {
+    Some(r) => Some(r.build_layer().to_compositing())
+    None => None
+  }
+}
+
+///|
+/// Compute the union of changed picture/texture bounds for partial presentation.
+pub fn UiTree::compute_damage_rect(self : UiTree) -> @t2d.Rect? {
+  match self.build_compositing_layer() {
+    Some(layer) => layer.compute_damage(@t2d.Matrix3::identity())
+    None => None
   }
 }
 

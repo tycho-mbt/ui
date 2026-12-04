@@ -45,6 +45,10 @@ priv enum RenderKind {
   // M2 Qt-style desktop layout.
   GridLayout(Array[TrackSize], Array[TrackSize], Float, Float, Array[GridPlacement])
   SplitView(Axis, SplitController, Array[Float], Float)
+  // M2 retained compositing layer widgets.
+  TextureLayer(@t2d.Image2D, @t2d.Rect, @t2d.Rect)
+  LeaderLayer(LayerLink)
+  FollowerLayer(LayerLink, @t2d.Point)
   // Open extension point: a user-defined render object (see render_core.mbt).
   Custom(&RenderObject)
 }
@@ -722,6 +726,16 @@ fn RenderNode::layout_with(
     RenderKind::SliverViewport(_, _, _) => self.layout_viewport(constraints)
     RenderKind::GridLayout(_, _, _, _, _) => self.layout_grid(constraints)
     RenderKind::SplitView(_, _, _, _) => self.layout_split(constraints)
+    RenderKind::TextureLayer(_, _, dst) =>
+      constraints.constrain(@t2d.Size::new(dst.width, dst.height))
+    RenderKind::LeaderLayer(_) | RenderKind::FollowerLayer(_, _) =>
+      if self.children.length() > 0 {
+        let csz = self.children[0].layout(constraints)
+        self.children[0].offset = @t2d.Point::zero()
+        csz
+      } else {
+        constraints.constrain(@t2d.Size::zero())
+      }
     RenderKind::SliverToBoxAdapter | RenderKind::SliverPadding(_) =>
       if self.children.length() > 0 {
         let csz = self.children[0].layout(constraints)
@@ -970,6 +984,10 @@ fn RenderNode::paint_subtree_layer(self : RenderNode) -> Layer {
       }
       Layer::Picture(c.finish())
     }
+    RenderKind::TextureLayer(img, src, dst) => Layer::Texture(img, src, dst)
+    RenderKind::LeaderLayer(link) => Layer::Leader(link, self.paint_children_layers())
+    RenderKind::FollowerLayer(link, offset) =>
+      Layer::Follower(link, offset, self.paint_children_layers())
     RenderKind::SplitView(axis, _, _, handle) => {
       let kids = self.paint_children_layers()
       let c = @t2d.Canvas::new()

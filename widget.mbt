@@ -491,6 +491,10 @@ priv enum WidgetKind {
   // M2 Qt-style desktop layout widgets.
   GridLayoutNode(Array[TrackSize], Array[TrackSize], Float, Float, Array[GridPlacement], Array[Widget])
   SplitViewNode(Axis, SplitController, Array[Float], Float, Array[Widget])
+  // M2 retained compositing layer widgets.
+  TextureViewNode(@t2d.Image2D, @t2d.Rect, @t2d.Rect)
+  LeaderLayerNode(LayerLink, Widget)
+  FollowerLayerNode(LayerLink, @t2d.Point, Widget)
   // Open extension point: a user-defined widget driven by the WidgetImpl trait.
   Custom(&WidgetImpl)
 }
@@ -545,6 +549,9 @@ fn WidgetKind::tag(self : WidgetKind) -> Int {
     SliverPersistentHeaderNode(_, _, _, _) => 39
     GridLayoutNode(_, _, _, _, _, _) => 40
     SplitViewNode(_, _, _, _, _) => 41
+    TextureViewNode(_, _, _) => 42
+    LeaderLayerNode(_, _) => 43
+    FollowerLayerNode(_, _, _) => 44
     Custom(wimpl) => 2000000 + wimpl.type_id().id
   }
 }
