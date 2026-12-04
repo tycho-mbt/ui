@@ -42,6 +42,9 @@ priv enum RenderKind {
   SliverList(Int, Float, ScrollController)
   SliverGrid(Int, Float, Float, Float, ScrollController)
   SliverPersistentHeader(Bool, Float, Float)
+  // M2 Qt-style desktop layout.
+  GridLayout(Array[TrackSize], Array[TrackSize], Float, Float, Array[GridPlacement])
+  SplitView(Axis, SplitController, Array[Float], Float)
   // Open extension point: a user-defined render object (see render_core.mbt).
   Custom(&RenderObject)
 }
@@ -717,6 +720,8 @@ fn RenderNode::layout_with(
       }
     }
     RenderKind::SliverViewport(_, _, _) => self.layout_viewport(constraints)
+    RenderKind::GridLayout(_, _, _, _, _) => self.layout_grid(constraints)
+    RenderKind::SplitView(_, _, _, _) => self.layout_split(constraints)
     RenderKind::SliverToBoxAdapter | RenderKind::SliverPadding(_) =>
       if self.children.length() > 0 {
         let csz = self.children[0].layout(constraints)
@@ -965,6 +970,28 @@ fn RenderNode::paint_subtree_layer(self : RenderNode) -> Layer {
       }
       Layer::Picture(c.finish())
     }
+    RenderKind::SplitView(axis, _, _, handle) => {
+      let kids = self.paint_children_layers()
+      let c = @t2d.Canvas::new()
+      let col = @t2d.Color::from_rgba8(54, 66, 98)
+      let n = self.children.length()
+      for i = 0; i < n - 1; i = i + 1 {
+        let ch = self.children[i]
+        let rect = match axis {
+          Axis::Horizontal =>
+            @t2d.Rect::new(ch.offset.x + ch.size.width, (0.0 : Float), handle, self.size.height)
+          Axis::Vertical =>
+            @t2d.Rect::new((0.0 : Float), ch.offset.y + ch.size.height, self.size.width, handle)
+        }
+        c.draw_rect(rect, @t2d.Paint::fill(col))
+      }
+      let all : Array[Layer] = []
+      for k in kids {
+        all.push(k)
+      }
+      all.push(Layer::Picture(c.finish()))
+      Layer::Container(all)
+    }
     RenderKind::FittedBox(fit, al) => {
       if self.children.length() == 0 {
         Layer::Container([])
@@ -1180,6 +1207,46 @@ pub fn RenderNode::hit_test(
       }
       out.push({ node_id: self.id, local_pos: mapped_pos, callbacks: cbs })
       true
+    }
+    RenderKind::SplitView(axis, ctrl, min_sizes, handle) => {
+      let n = self.children.length()
+      let mut handle_hit = false
+      let main_extent = match axis {
+        Axis::Horizontal => self.size.width
+        Axis::Vertical => self.size.height
+      }
+      for i = 0; i < n - 1; i = i + 1 {
+        let ch = self.children[i]
+        let h_start = match axis {
+          Axis::Horizontal => ch.offset.x + ch.size.width
+          Axis::Vertical => ch.offset.y + ch.size.height
+        }
+        let mp = match axis {
+          Axis::Horizontal => mapped_pos.x
+          Axis::Vertical => mapped_pos.y
+        }
+        if mp >= h_start && mp < h_start + handle {
+          let idx = i
+          let cbs : GestureCallbacks = {
+            ..GestureCallbacks::empty(),
+            cursor: Some(match axis {
+              Axis::Horizontal => @plat.CursorShape::HResize
+              Axis::Vertical => @plat.CursorShape::VResize
+            }),
+            on_drag_update: Some(fn(_p, delta) {
+              let d = match axis {
+                Axis::Horizontal => delta.x
+                Axis::Vertical => delta.y
+              }
+              shift_split_ratio(ctrl, idx, d, main_extent, handle, min_sizes, n)
+            }),
+          }
+          out.push({ node_id: self.id, local_pos: mapped_pos, callbacks: cbs })
+          handle_hit = true
+          break
+        }
+      }
+      child_hit || handle_hit
     }
     RenderKind::Decorated(_) => child_hit || true
     RenderKind::Custom(ro) =>

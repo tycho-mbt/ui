@@ -72,6 +72,8 @@ pub fn frosted_dialog(key? : Key, String, Widget, () -> Unit, width? : Float) ->
 
 pub fn gesture_detector(key? : Key, on_tap? : () -> Unit, on_drag_start? : (@tycho_2d.Point) -> Unit, on_drag_update? : (@tycho_2d.Point, @tycho_2d.Point) -> Unit, on_drag_end? : () -> Unit, on_scroll? : (Float, Float) -> Unit, Widget) -> Widget
 
+pub fn grid_layout(key? : Key, columns~ : Array[TrackSize], rows? : Array[TrackSize], row_gap? : Float, col_gap? : Float, Array[(GridPlacement, Widget)]) -> Widget
+
 #deprecated
 pub fn has_active_implicit_animations() -> Bool
 
@@ -140,6 +142,8 @@ pub fn row(key? : Key, main_axis? : MainAxisAlignment, cross_axis? : CrossAxisAl
 
 pub fn scrollbar(key? : Key, ScrollController, thickness? : Float, Widget) -> Widget
 
+pub fn shift_split_ratio(SplitController, Int32, Float, Float, Float, Array[Float], Int32) -> Unit
+
 pub fn single_child_scroll_view(key? : Key, controller? : ScrollController, direction? : Axis, Widget) -> Widget
 
 pub fn sized_box(key? : Key, width? : Float, height? : Float, child? : Widget) -> Widget
@@ -157,6 +161,8 @@ pub fn sliver_padding(key? : Key, EdgeInsets, Widget) -> Widget
 pub fn sliver_persistent_header(key? : Key, pinned? : Bool, min_extent~ : Float, max_extent~ : Float, Widget) -> Widget
 
 pub fn sliver_to_box_adapter(key? : Key, Widget) -> Widget
+
+pub fn split_view(key? : Key, axis? : Axis, controller~ : SplitController, min_sizes? : Array[Float], handle_thickness? : Float, Array[Widget]) -> Widget
 
 pub fn stack(key? : Key, alignment? : Alignment, Array[Widget]) -> Widget
 
@@ -497,6 +503,15 @@ pub fn GlobalKeyRegistry::register(Self, Int32, ElementNode) -> Unit
 pub fn GlobalKeyRegistry::take_inactive(Self) -> Array[ElementNode]
 pub fn GlobalKeyRegistry::unregister(Self, Int32) -> Unit
 
+#derive(Eq, @debug.Debug)
+pub(all) struct GridPlacement {
+  row : Int32
+  col : Int32
+  row_span : Int32
+  col_span : Int32
+}
+pub fn GridPlacement::new(Int32, Int32, row_span? : Int32, col_span? : Int32) -> Self
+
 pub(all) struct HitTestEntry {
   node_id : Int32
   local_pos : @tycho_2d.Point
@@ -656,7 +671,9 @@ pub fn RenderNode::hit_test(Self, @tycho_2d.Point, Array[HitTestEntry]) -> Bool
 pub fn RenderNode::is_repaint_boundary(Self) -> Bool
 pub fn RenderNode::layout(Self, BoxConstraints) -> @tycho_2d.Size
 pub fn RenderNode::layout_count(Self) -> Int32
+pub fn RenderNode::layout_grid(Self, BoxConstraints) -> @tycho_2d.Size
 pub fn RenderNode::layout_sliver(Self, SliverConstraints) -> SliverGeometry
+pub fn RenderNode::layout_split(Self, BoxConstraints) -> @tycho_2d.Size
 pub fn RenderNode::layout_viewport(Self, BoxConstraints) -> @tycho_2d.Size
 pub fn RenderNode::mark_needs_layout(Self, PipelineOwner) -> Unit
 pub fn RenderNode::mark_needs_paint(Self, PipelineOwner) -> Unit
@@ -827,6 +844,13 @@ pub(all) struct SliverPhysicalParentData {
 }
 pub fn SliverPhysicalParentData::new() -> Self
 
+pub struct SplitController {
+  ratios : Signal[Array[Float]]
+  collapsed : Signal[Array[Bool]]
+}
+pub fn SplitController::new(Array[Float]) -> Self
+pub fn SplitController::set_ratio(Self, Int32, Float) -> Unit
+
 pub struct StateBase {
   // private fields
 }
@@ -883,6 +907,14 @@ pub fn ThemeData::light(font? : @tycho_2d.FontFace) -> Self
 #derive(Eq, Hash)
 pub struct TickerId {
   id : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TrackSize {
+  Fixed(Float)
+  Fr(Float)
+  Auto
+  MinMax(Float, Float)
 }
 
 #derive(Eq, Hash, @debug.Debug)

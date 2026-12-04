@@ -193,6 +193,8 @@ fn widget_to_render_kind(kind : WidgetKind, theme : ThemeData) -> RenderKind? {
     SliverListNode(cnt, est, ctrl, _) => Some(RenderKind::SliverList(cnt, est, ctrl))
     SliverGridNode(cc, me, ms, cs, ctrl, _) => Some(RenderKind::SliverGrid(cc, me, ms, cs, ctrl))
     SliverPersistentHeaderNode(p, mn, mx, _) => Some(RenderKind::SliverPersistentHeader(p, mn, mx))
+    GridLayoutNode(cols, rows, rg, cg, placements, _) => Some(RenderKind::GridLayout(cols, rows, rg, cg, placements))
+    SplitViewNode(axis, ctrl, mins, handle, _) => Some(RenderKind::SplitView(axis, ctrl, mins, handle))
     // Custom widgets manage their own render object / children in element_core.
     Custom(_) => None
   }
@@ -229,6 +231,7 @@ fn widget_static_children(kind : WidgetKind) -> Array[Widget] {
     Flex(_, _, _, _, _, cs) | Stack(_, cs) | Wrap(_, _, cs) => cs
     CustomScrollViewNode(_, _, _, slivers) => slivers
     SliverToBoxAdapterNode(c) | SliverPaddingNode(_, c) | SliverPersistentHeaderNode(_, _, _, c) => [c]
+    GridLayoutNode(_, _, _, _, _, cs) | SplitViewNode(_, _, _, _, cs) => cs
     _ => []
   }
 }
@@ -579,6 +582,10 @@ fn UiTree::rebuild_element(self : UiTree, e : ElementNode) -> Unit {
     CustomScrollViewNode(ctrl, _, _, slivers) => {
       self.attach_signal(e, ctrl.offset)
       self.reconcile_children(e, slivers, e.theme)
+    }
+    SplitViewNode(_, ctrl, _, _, children) => {
+      self.attach_signal(e, ctrl.ratios)
+      self.reconcile_children(e, children, e.theme)
     }
     SliverFixedExtentListNode(count, extent, ctrl, item_builder) =>
       self.rebuild_sliver_list(e, count, extent, ctrl, item_builder)

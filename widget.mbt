@@ -488,6 +488,9 @@ priv enum WidgetKind {
   SliverListNode(Int, Float, ScrollController, (BuildContext, Int) -> Widget)
   SliverGridNode(Int, Float, Float, Float, ScrollController, (BuildContext, Int) -> Widget)
   SliverPersistentHeaderNode(Bool, Float, Float, Widget)
+  // M2 Qt-style desktop layout widgets.
+  GridLayoutNode(Array[TrackSize], Array[TrackSize], Float, Float, Array[GridPlacement], Array[Widget])
+  SplitViewNode(Axis, SplitController, Array[Float], Float, Array[Widget])
   // Open extension point: a user-defined widget driven by the WidgetImpl trait.
   Custom(&WidgetImpl)
 }
@@ -540,6 +543,8 @@ fn WidgetKind::tag(self : WidgetKind) -> Int {
     SliverListNode(_, _, _, _) => 37
     SliverGridNode(_, _, _, _, _, _) => 38
     SliverPersistentHeaderNode(_, _, _, _) => 39
+    GridLayoutNode(_, _, _, _, _, _) => 40
+    SplitViewNode(_, _, _, _, _) => 41
     Custom(wimpl) => 2000000 + wimpl.type_id().id
   }
 }
