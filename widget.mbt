@@ -464,6 +464,14 @@ priv enum WidgetKind {
   ListViewBuilder(Int, Float, ScrollController, (BuildContext, Int) -> Widget)
   ScrollViewportNode(ScrollController, Axis, Widget)
   TextFieldNode(TextController, String, Float, Float) // ctrl, placeholder, width, font_size
+  // M2 advanced box layout primitives.
+  AspectRatioNode(Float, Widget)
+  FittedBoxNode(BoxFit, Alignment, Widget)
+  FractionallySizedBoxNode(Float?, Float?, Alignment, Widget)
+  IntrinsicWidthNode(Widget)
+  IntrinsicHeightNode(Widget)
+  OffstageNode(Bool, Widget)
+  LayoutBuilderNode(Signal[BoxConstraints], (BuildContext, BoxConstraints) -> Widget)
   // Open extension point: a user-defined widget driven by the WidgetImpl trait.
   Custom(&WidgetImpl)
 }
@@ -502,6 +510,13 @@ fn WidgetKind::tag(self : WidgetKind) -> Int {
     ListViewBuilder(_, _, _, _) => 23
     TextFieldNode(_, _, _, _) => 24
     ScrollViewportNode(_, _, _) => 25
+    AspectRatioNode(_, _) => 26
+    FittedBoxNode(_, _, _) => 27
+    FractionallySizedBoxNode(_, _, _, _) => 28
+    IntrinsicWidthNode(_) => 29
+    IntrinsicHeightNode(_) => 30
+    OffstageNode(_, _) => 31
+    LayoutBuilderNode(_, _) => 32
     Custom(wimpl) => 2000000 + wimpl.type_id().id
   }
 }

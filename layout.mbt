@@ -265,6 +265,28 @@ pub(all) enum CrossAxisAlignment {
   Center
   End
   Stretch
+  Baseline
+}
+
+///|
+/// Text baseline kinds for intrinsic baseline alignment (M2).
+#derive(Eq, Debug)
+pub(all) enum TextBaseline {
+  Alphabetic
+  Ideographic
+}
+
+///|
+/// How a child is inscribed into its parent during FittedBox layout (M2).
+#derive(Eq, Debug)
+pub(all) enum BoxFit {
+  Fill
+  Contain
+  Cover
+  FitWidth
+  FitHeight
+  None
+  ScaleDown
 }
 
 ///|

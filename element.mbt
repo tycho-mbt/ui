@@ -176,6 +176,13 @@ fn widget_to_render_kind(kind : WidgetKind, theme : ThemeData) -> RenderKind? {
     ListViewBuilder(cnt, ext, ctrl, _) => Some(RenderKind::ListView(cnt, ext, ctrl))
     ScrollViewportNode(ctrl, ax, _) => Some(RenderKind::ScrollViewport(ctrl, ax))
     TextFieldNode(ctrl, ph, w, fs) => Some(RenderKind::TextField(ctrl, ph, w, fs, theme))
+    AspectRatioNode(r, _) => Some(RenderKind::AspectRatio(r))
+    FittedBoxNode(fit, al, _) => Some(RenderKind::FittedBox(fit, al))
+    FractionallySizedBoxNode(wf, hf, al, _) => Some(RenderKind::FractionallySizedBox(wf, hf, al))
+    IntrinsicWidthNode(_) => Some(RenderKind::IntrinsicWidth)
+    IntrinsicHeightNode(_) => Some(RenderKind::IntrinsicHeight)
+    OffstageNode(off, _) => Some(RenderKind::Offstage(off))
+    LayoutBuilderNode(signal, _) => Some(RenderKind::LayoutBuilder(signal))
     // Custom widgets manage their own render object / children in element_core.
     Custom(_) => None
   }
@@ -197,7 +204,13 @@ fn widget_static_children(kind : WidgetKind) -> Array[Widget] {
     | BackdropFilter(_, _, _, c)
     | RepaintBoundary(c)
     | GestureNode(_, c)
-    | ScrollViewportNode(_, _, c) => [c]
+    | ScrollViewportNode(_, _, c)
+    | AspectRatioNode(_, c)
+    | FittedBoxNode(_, _, c)
+    | FractionallySizedBoxNode(_, _, _, c)
+    | IntrinsicWidthNode(c)
+    | IntrinsicHeightNode(c)
+    | OffstageNode(_, c) => [c]
     SizedBox(_, _, co) | DecoratedBox(_, co) =>
       match co {
         Some(c) => [c]
@@ -459,6 +472,15 @@ fn UiTree::rebuild_element(self : UiTree, e : ElementNode) -> Unit {
       }
     }
     Custom(wimpl) => self.rebuild_custom(e, wimpl)
+    LayoutBuilderNode(signal, lb_builder) => {
+      e.build_marks.clear()
+      e.slot_cursor = 0
+      let ctx : BuildContext = { elem_id: e.id, theme_ref: e.theme, tree: Some(self), dep_sink: None }
+      let constraints = signal.get(ctx)
+      let built = lb_builder(ctx, constraints)
+      prune_signals(e)
+      self.reconcile_children(e, [built], e.theme)
+    }
     _ => self.reconcile_children(e, widget_static_children(e.widget.kind), e.theme)
   }
   match e.render {

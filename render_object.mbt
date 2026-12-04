@@ -26,6 +26,14 @@ priv enum RenderKind {
   ListView(Int, Float, ScrollController)
   ScrollViewport(ScrollController, Axis)
   TextField(TextController, String, Float, Float, ThemeData)
+  // M2 advanced box layout primitives.
+  AspectRatio(Float)
+  FittedBox(BoxFit, Alignment)
+  FractionallySizedBox(Float?, Float?, Alignment)
+  IntrinsicWidth
+  IntrinsicHeight
+  Offstage(Bool)
+  LayoutBuilder(Signal[BoxConstraints])
   // Open extension point: a user-defined render object (see render_core.mbt).
   Custom(&RenderObject)
 }
@@ -291,6 +299,17 @@ pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @t
       let real_cross = if is_horiz { self_sz.height } else { self_sz.width }
       let free_space = real_main - used_main
       let (start_off, step_gap) = compute_main_offsets(main_align, free_space, gap, n)
+      // Baseline alignment (horizontal flex): align children on their first text
+      // baseline by offsetting each by (max_baseline - child_baseline).
+      let mut max_baseline = (0.0 : Float)
+      if cross_align == CrossAxisAlignment::Baseline && is_horiz {
+        for ch in self.children {
+          match ch.compute_baseline(TextBaseline::Alphabetic) {
+            Some(b) => if b > max_baseline { max_baseline = b }
+            None => ()
+          }
+        }
+      }
       let mut cursor = start_off
       for ch in self.children {
         let cm = if is_horiz { ch.size.width } else { ch.size.height }
@@ -299,6 +318,15 @@ pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @t
           CrossAxisAlignment::Start | CrossAxisAlignment::Stretch => (0.0 : Float)
           CrossAxisAlignment::Center => (real_cross - cx) * (0.5 : Float)
           CrossAxisAlignment::End => real_cross - cx
+          CrossAxisAlignment::Baseline =>
+            if is_horiz {
+              match ch.compute_baseline(TextBaseline::Alphabetic) {
+                Some(b) => max_baseline - b
+                None => (0.0 : Float)
+              }
+            } else {
+              (0.0 : Float)
+            }
         }
         ch.offset = if is_horiz {
           @t2d.Point::new(cursor, cross_off)
@@ -513,6 +541,129 @@ pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @t
         pref_w
       }
       constraints.constrain(@t2d.Size::new(w, font_size + (20.0 : Float)))
+    }
+    RenderKind::AspectRatio(ratio) => {
+      let r = if ratio > (0.0 : Float) { ratio } else { (1.0 : Float) }
+      let target = if constraints.has_bounded_width() {
+        let w = constraints.max_width
+        let h = w / r
+        if h <= constraints.max_height {
+          @t2d.Size::new(w, h)
+        } else {
+          let h2 = constraints.max_height
+          @t2d.Size::new(h2 * r, h2)
+        }
+      } else if constraints.has_bounded_height() {
+        let h = constraints.max_height
+        @t2d.Size::new(h * r, h)
+      } else {
+        match self.child_or_zero() {
+          Some(c) => {
+            let csz = c.layout(constraints.loosen())
+            @t2d.Size::new(csz.width, csz.width / r)
+          }
+          None => @t2d.Size::zero()
+        }
+      }
+      let sz = constraints.constrain(target)
+      if self.children.length() > 0 {
+        let _ = self.children[0].layout(BoxConstraints::tight(sz))
+        self.children[0].offset = @t2d.Point::zero()
+      }
+      sz
+    }
+    RenderKind::FittedBox(_, _) => {
+      if self.children.length() == 0 {
+        constraints.constrain(@t2d.Size::zero())
+      } else {
+        let csz = self.children[0].layout(BoxConstraints::unbounded())
+        self.children[0].offset = @t2d.Point::zero()
+        constraints.constrain(csz)
+      }
+    }
+    RenderKind::FractionallySizedBox(wf, hf, al) => {
+      let self_sz = constraints.constrain(
+        @t2d.Size::new(
+          if constraints.has_bounded_width() { constraints.max_width } else { (0.0 : Float) },
+          if constraints.has_bounded_height() { constraints.max_height } else { (0.0 : Float) },
+        ),
+      )
+      if self.children.length() > 0 {
+        let cw = match wf {
+          Some(f) => self_sz.width * f
+          None => self_sz.width
+        }
+        let ch = match hf {
+          Some(f) => self_sz.height * f
+          None => self_sz.height
+        }
+        let cc = BoxConstraints::new(
+          min_width=if wf is Some(_) { cw } else { (0.0 : Float) },
+          max_width=cw,
+          min_height=if hf is Some(_) { ch } else { (0.0 : Float) },
+          max_height=ch,
+        )
+        let csz = self.children[0].layout(cc)
+        self.children[0].offset = al.along_offset(self_sz, csz)
+      }
+      self_sz
+    }
+    RenderKind::IntrinsicWidth => {
+      if self.children.length() == 0 {
+        constraints.constrain(@t2d.Size::zero())
+      } else {
+        let iw = self.children[0].compute_max_intrinsic_width(constraints.max_height)
+        let w = @tmath.clamp_f(iw, constraints.min_width, constraints.max_width)
+        let cc = BoxConstraints::new(
+          min_width=w,
+          max_width=w,
+          min_height=constraints.min_height,
+          max_height=constraints.max_height,
+        )
+        let csz = self.children[0].layout(cc)
+        self.children[0].offset = @t2d.Point::zero()
+        constraints.constrain(csz)
+      }
+    }
+    RenderKind::IntrinsicHeight => {
+      if self.children.length() == 0 {
+        constraints.constrain(@t2d.Size::zero())
+      } else {
+        let ih = self.children[0].compute_max_intrinsic_height(constraints.max_width)
+        let h = @tmath.clamp_f(ih, constraints.min_height, constraints.max_height)
+        let cc = BoxConstraints::new(
+          min_width=constraints.min_width,
+          max_width=constraints.max_width,
+          min_height=h,
+          max_height=h,
+        )
+        let csz = self.children[0].layout(cc)
+        self.children[0].offset = @t2d.Point::zero()
+        constraints.constrain(csz)
+      }
+    }
+    RenderKind::Offstage(off) => {
+      if off {
+        constraints.constrain(@t2d.Size::zero())
+      } else if self.children.length() > 0 {
+        let csz = self.children[0].layout(constraints)
+        self.children[0].offset = @t2d.Point::zero()
+        csz
+      } else {
+        constraints.constrain(@t2d.Size::zero())
+      }
+    }
+    RenderKind::LayoutBuilder(signal) => {
+      // Publish the incoming constraints so the owning element can rebuild its
+      // child responsively on the next frame.
+      let _ = signal.set_eq(constraints)
+      if self.children.length() > 0 {
+        let csz = self.children[0].layout(constraints)
+        self.children[0].offset = @t2d.Point::zero()
+        csz
+      } else {
+        constraints.constrain(@t2d.Size::zero())
+      }
     }
     RenderKind::Custom(ro) =>
       ro.perform_layout(constraints, RenderChildren::{ nodes: self.children })
@@ -744,12 +895,62 @@ fn RenderNode::paint_subtree_layer(self : RenderNode) -> Layer {
       }
       Layer::Picture(c.finish())
     }
+    RenderKind::FittedBox(fit, al) => {
+      if self.children.length() == 0 {
+        Layer::Container([])
+      } else {
+        let csz = self.children[0].size
+        let (sx, sy) = fitted_box_scale(fit, csz, self.size)
+        let scaled = @t2d.Size::new(csz.width * sx, csz.height * sy)
+        let off = al.along_offset(self.size, scaled)
+        let mat = @t2d.Matrix3::translate(off.x, off.y).concat(
+          @t2d.Matrix3::scale(sx, sy),
+        )
+        Layer::Transform(mat, self.paint_children_layers())
+      }
+    }
+    RenderKind::Offstage(off) =>
+      if off {
+        Layer::Container([])
+      } else {
+        Layer::Container(self.paint_children_layers())
+      }
     RenderKind::Custom(ro) => {
       let c = @t2d.Canvas::new()
       ro.paint(c, RenderChildren::{ nodes: self.children })
       Layer::Picture(c.finish())
     }
     _ => Layer::Container(self.paint_children_layers())
+  }
+}
+
+///|
+fn fitted_box_scale(
+  fit : BoxFit,
+  child : @t2d.Size,
+  target : @t2d.Size,
+) -> (Float, Float) {
+  let cw = if child.width > (0.0 : Float) { child.width } else { (1.0 : Float) }
+  let ch = if child.height > (0.0 : Float) { child.height } else { (1.0 : Float) }
+  let rx = target.width / cw
+  let ry = target.height / ch
+  match fit {
+    BoxFit::Fill => (rx, ry)
+    BoxFit::Contain => {
+      let s = @tmath.min_f(rx, ry)
+      (s, s)
+    }
+    BoxFit::Cover => {
+      let s = @tmath.max_f(rx, ry)
+      (s, s)
+    }
+    BoxFit::FitWidth => (rx, rx)
+    BoxFit::FitHeight => (ry, ry)
+    BoxFit::None => ((1.0 : Float), (1.0 : Float))
+    BoxFit::ScaleDown => {
+      let s = @tmath.min_f(@tmath.min_f(rx, ry), (1.0 : Float))
+      (s, s)
+    }
   }
 }
 

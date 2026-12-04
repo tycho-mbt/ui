@@ -20,6 +20,8 @@ pub fn animated_opacity(key? : Key, Float, duration_sec? : Double, curve? : Curv
 
 pub fn animated_padding(key? : Key, EdgeInsets, duration_sec? : Double, curve? : Curve, Widget) -> Widget
 
+pub fn aspect_ratio(key? : Key, Float, Widget) -> Widget
+
 pub fn backdrop_filter(key? : Key, blur_sigma? : Float, radius? : Float, tint? : @tycho_2d.Color, Widget) -> Widget
 
 pub fn badge(key? : Key, label? : String, color? : @tycho_2d.Color, Widget) -> Widget
@@ -58,7 +60,11 @@ pub fn expanded(key? : Key, flex? : Int32, Widget) -> Widget
 
 pub fn filled_button(key? : Key, String, () -> Unit, color? : @tycho_2d.Color, pad? : EdgeInsets) -> Widget
 
+pub fn fitted_box(key? : Key, fit? : BoxFit, alignment? : Alignment, Widget) -> Widget
+
 pub fn flexible(key? : Key, flex? : Int32, fit? : FlexFit, Widget) -> Widget
+
+pub fn fractionally_sized_box(key? : Key, width_factor? : Float, height_factor? : Float, alignment? : Alignment, Widget) -> Widget
 
 pub fn frosted_dialog(key? : Key, String, Widget, () -> Unit, width? : Float) -> Widget
 
@@ -74,6 +80,12 @@ pub fn icon_button(key? : Key, IconKind, () -> Unit, size? : Float, color? : @ty
 pub fn image_widget(key? : Key, @tycho_2d.Image2D, Float, Float) -> Widget
 
 pub fn inherited_widget(key? : Key, type_id~ : Int32, Widget, should_notify? : (&WidgetImpl) -> Bool) -> Widget
+
+pub fn intrinsic_height(key? : Key, Widget) -> Widget
+
+pub fn intrinsic_width(key? : Key, Widget) -> Widget
+
+pub fn layout_builder(key? : Key, (BuildContext, BoxConstraints) -> Widget) -> Widget
 
 pub fn layout_inspector(key? : Key, Signal[Bool], Widget) -> Widget
 
@@ -92,6 +104,8 @@ pub fn list_view_builder(key? : Key, Int32, Float, ScrollController, (BuildConte
 pub fn mouse_region(key? : Key, on_enter? : () -> Unit, on_exit? : () -> Unit, on_hover? : (@tycho_2d.Point) -> Unit, cursor? : @plat.CursorShape, Widget) -> Widget
 
 pub fn navigator(key? : Key, NavigatorController) -> Widget
+
+pub fn offstage(key? : Key, offstage? : Bool, Widget) -> Widget
 
 pub fn opacity(key? : Key, Float, Widget) -> Widget
 
@@ -243,6 +257,17 @@ pub fn BoxConstraints::new(min_width? : Float, max_width? : Float, min_height? :
 pub fn BoxConstraints::tight(@tycho_2d.Size) -> Self
 pub fn BoxConstraints::unbounded() -> Self
 
+#derive(Eq, @debug.Debug)
+pub(all) enum BoxFit {
+  Fill
+  Contain
+  Cover
+  FitWidth
+  FitHeight
+  None
+  ScaleDown
+}
+
 pub struct BuildContext {
   // private fields
 }
@@ -304,6 +329,7 @@ pub(all) enum CrossAxisAlignment {
   Center
   End
   Stretch
+  Baseline
 }
 
 pub(all) enum Curve {
@@ -587,6 +613,11 @@ pub struct RenderNode {
 }
 pub fn RenderNode::build_layer(Self) -> Layer
 pub fn RenderNode::build_semantics(Self, origin? : @tycho_2d.Point) -> SemanticsNode
+pub fn RenderNode::compute_baseline(Self, TextBaseline) -> Float?
+pub fn RenderNode::compute_max_intrinsic_height(Self, Float) -> Float
+pub fn RenderNode::compute_max_intrinsic_width(Self, Float) -> Float
+pub fn RenderNode::compute_min_intrinsic_height(Self, Float) -> Float
+pub fn RenderNode::compute_min_intrinsic_width(Self, Float) -> Float
 pub fn RenderNode::count_nodes(Self) -> Int32
 pub fn RenderNode::debug_draw_bounds(Self, @tycho_2d.Canvas, origin? : @tycho_2d.Point, depth? : Int32) -> Unit
 pub fn RenderNode::hit_test(Self, @tycho_2d.Point, Array[HitTestEntry]) -> Bool
@@ -686,6 +717,12 @@ pub struct StateBase {
   // private fields
 }
 pub fn StateBase::new((BuildContext) -> Widget) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TextBaseline {
+  Alphabetic
+  Ideographic
+}
 
 pub struct TextController {
   text : Signal[String]
