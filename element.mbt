@@ -2,15 +2,38 @@
 // depth-sorted rebuilds, Theme propagation, and virtualized ListView child materialization.
 
 ///|
+#derive(Eq, Debug)
+pub(all) enum ElementLifecycle {
+  Initial
+  Active
+  Inactive
+  Defunct
+}
+
+///|
 pub struct ElementNode {
   priv id : Int
   priv mut depth : Int
+  priv mut lifecycle : ElementLifecycle
   priv mut parent : ElementNode?
   priv mut widget : Widget
   priv mut dirty : Bool
   priv mut theme : ThemeData
   priv children : Array[ElementNode]
-  priv render : RenderNode?
+  priv mut render : RenderNode?
+  // Open-protocol state hosted by this element (StatefulWidget / hooks).
+  priv mut state : (&State)?
+  // Custom render object created by a RenderObjectWidget.
+  priv mut custom_render : (&RenderObject)?
+  // O(1) inherited-ancestor snapshot (copy-on-write along the parent chain).
+  priv mut inherited_map : Map[TypeId, ElementNode]
+  // InheritedElements this node depends on (for unmount cleanup).
+  priv inherited_deps : Array[ElementNode]
+  // Dependents registered against this node when it is an InheritedElement.
+  priv dependents : Array[ElementNode]
+  // Ordered hook state slots (see element_core.mbt).
+  priv state_slots : Array[StateSlot]
+  priv mut slot_cursor : Int
   // Live signal subscriptions owned by this element; dropped on unmount and on
   // rebuild when the element no longer reads the signal.
   priv subs : Array[SignalAttachment]
@@ -33,6 +56,10 @@ pub struct UiTree {
   focus : FocusManager
   // Per-tree reactive runtime (batch / untrack / deferred marks). No globals.
   reactive : ReactiveRuntime
+  // Per-tree GlobalKey registry for cross-parent element reuse.
+  global_keys : GlobalKeyRegistry
+  // Per-tree frame pipeline (tickers / animations / microtasks / post-frame).
+  scheduler : SchedulerBinding
 }
 
 ///|
@@ -46,6 +73,8 @@ pub fn UiTree::new(theme? : ThemeData = ThemeData::dark()) -> UiTree {
     active_text_controllers: [],
     focus: FocusManager::new(),
     reactive: ReactiveRuntime::new(),
+    global_keys: GlobalKeyRegistry::new(),
+    scheduler: SchedulerBinding::new(),
   }
   tree.reactive.set_mark_sink(fn(id) { tree.mark_dirty(id) })
   tree
@@ -147,6 +176,8 @@ fn widget_to_render_kind(kind : WidgetKind, theme : ThemeData) -> RenderKind? {
     ListViewBuilder(cnt, ext, ctrl, _) => Some(RenderKind::ListView(cnt, ext, ctrl))
     ScrollViewportNode(ctrl, ax, _) => Some(RenderKind::ScrollViewport(ctrl, ax))
     TextFieldNode(ctrl, ph, w, fs) => Some(RenderKind::TextField(ctrl, ph, w, fs, theme))
+    // Custom widgets manage their own render object / children in element_core.
+    Custom(_) => None
   }
 }
 
@@ -271,6 +302,12 @@ fn prune_signals(e : ElementNode) -> Unit {
 ///|
 fn UiTree::unmount_node(self : UiTree, e : ElementNode) -> Unit {
   let _ = self.by_id.remove(e.id)
+  e.lifecycle = ElementLifecycle::Defunct
+  match widget_global_id(e.widget) {
+    Some(gid) => self.global_keys.unregister(gid)
+    None => ()
+  }
+  self.unmount_custom(e)
   for sub in e.subs {
     (sub.drop)()
   }
@@ -313,50 +350,8 @@ fn UiTree::reconcile_children(
   new_widgets : Array[Widget],
   child_theme : ThemeData,
 ) -> Unit {
-  let old_children : Array[ElementNode] = []
-  for oc in parent.children {
-    old_children.push(oc)
-  }
-  parent.children.clear()
-  let used = Array::make(old_children.length(), false)
-
-  for i = 0; i < new_widgets.length(); i = i + 1 {
-    let nw = new_widgets[i]
-    let mut matched : ElementNode? = None
-    // First try matching by Key anywhere among unused old children
-    match nw.key {
-      Some(_) =>
-        for oi = 0; oi < old_children.length(); oi = oi + 1 {
-          if !used[oi] && can_update(old_children[oi].widget, nw) {
-            used[oi] = true
-            matched = Some(old_children[oi])
-            break
-          }
-        }
-      None =>
-        // Positional match when unkeyed
-        if i < old_children.length() && !used[i] && can_update(old_children[i].widget, nw) {
-          used[i] = true
-          matched = Some(old_children[i])
-        }
-    }
-    match matched {
-      Some(existing) => {
-        existing.parent = Some(parent)
-        self.update_element(existing, nw, child_theme, parent.depth + 1)
-        parent.children.push(existing)
-      }
-      None => {
-        let mounted = self.mount_element(nw, child_theme, parent.depth + 1, Some(parent))
-        parent.children.push(mounted)
-      }
-    }
-  }
-  for oi = 0; oi < old_children.length(); oi = oi + 1 {
-    if !used[oi] {
-      self.unmount_node(old_children[oi])
-    }
-  }
+  // O(N) keyed diff with GlobalKey reuse (see element_core.mbt).
+  self.update_children(parent, new_widgets, child_theme)
 }
 
 ///|
@@ -462,6 +457,7 @@ fn UiTree::rebuild_element(self : UiTree, e : ElementNode) -> Unit {
         None => ()
       }
     }
+    Custom(wimpl) => self.rebuild_custom(e, wimpl)
     _ => self.reconcile_children(e, widget_static_children(e.widget.kind), e.theme)
   }
   match e.render {
@@ -492,18 +488,30 @@ fn UiTree::mount_element(
   let node : ElementNode = {
     id,
     depth,
+    lifecycle: ElementLifecycle::Active,
     parent,
     widget: w,
     dirty: false,
     theme,
     children: [],
     render: rn,
+    state: None,
+    custom_render: None,
+    inherited_map: inherited_map_for(parent),
+    inherited_deps: [],
+    dependents: [],
+    state_slots: [],
+    slot_cursor: 0,
     subs: [],
     build_marks: [],
     list_first: 0,
     list_last: 0,
   }
   self.by_id[id] = node
+  match widget_global_id(w) {
+    Some(gid) => self.global_keys.register(gid, node)
+    None => ()
+  }
   match w.kind {
     TextFieldNode(ctrl, _, _, _) => {
       self.attach_signal(node, ctrl.text)
@@ -512,6 +520,7 @@ fn UiTree::mount_element(
       self.active_text_controllers.push(ctrl)
     }
     ScrollViewportNode(ctrl, _, _) => self.attach_signal(node, ctrl.offset)
+    Custom(wimpl) => self.mount_custom(node, wimpl, theme)
     _ => ()
   }
   self.rebuild_element(node)
@@ -526,6 +535,7 @@ fn UiTree::update_element(
   theme : ThemeData,
   depth : Int,
 ) -> Unit {
+  let old_w = e.widget
   e.depth = depth
   e.theme = theme
   e.widget = new_w
@@ -536,6 +546,11 @@ fn UiTree::update_element(
       rn.needs_paint = true
       rn.cached_dl = None
     }
+    _ => ()
+  }
+  match (old_w.kind, new_w.kind) {
+    (Custom(old_impl), Custom(new_impl)) =>
+      self.update_custom(e, old_impl, new_impl)
     _ => ()
   }
   self.rebuild_element(e)
@@ -551,6 +566,7 @@ pub fn UiTree::mount_root(self : UiTree, w : Widget) -> Unit {
   self.by_id.clear()
   self.dirty_ids.clear()
   self.active_text_controllers.clear()
+  let _ = self.global_keys.take_inactive()
   let r = self.mount_element(w, self.default_theme, 0, None)
   self.root = Some(r)
 }
@@ -569,11 +585,13 @@ pub fn UiTree::flush_builds(self : UiTree) -> Unit {
     // Build shallowest elements first so parent rebuilds coalesce dirty children cleanly
     batch.sort_by(fn(a, b) { a.depth - b.depth })
     for e in batch {
-      if e.dirty {
+      if e.dirty && e.lifecycle == ElementLifecycle::Active {
         self.rebuild_element(e)
       }
     }
   }
+  // Dispose elements deactivated this frame that were not reclaimed by GlobalKey.
+  self.finalize_tree()
 }
 
 ///|

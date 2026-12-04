@@ -48,6 +48,8 @@ pub fn create_effect((BuildContext) -> () -> Unit) -> Connection
 
 pub fn custom_paint(key? : Key, @tycho_2d.Size, (@tycho_2d.Canvas, @tycho_2d.Size) -> Unit) -> Widget
 
+pub fn custom_widget(&WidgetImpl) -> Widget
+
 pub fn decorated_box(key? : Key, DecoratedProps, child? : Widget) -> Widget
 
 pub fn divider(key? : Key, height? : Float, color? : @tycho_2d.Color) -> Widget
@@ -69,6 +71,8 @@ pub fn icon(key? : Key, IconKind, size? : Float, color? : @tycho_2d.Color) -> Wi
 pub fn icon_button(key? : Key, IconKind, () -> Unit, size? : Float, color? : @tycho_2d.Color) -> Widget
 
 pub fn image_widget(key? : Key, @tycho_2d.Image2D, Float, Float) -> Widget
+
+pub fn inherited_widget(key? : Key, type_id~ : Int32, Widget, should_notify? : (&WidgetImpl) -> Bool) -> Widget
 
 pub fn layout_inspector(key? : Key, Signal[Bool], Widget) -> Widget
 
@@ -108,6 +112,8 @@ pub fn[T : Eq] radio(key? : Key, T, Signal[T], label? : String, on_changed? : (T
 
 pub fn register_implicit_controller(AnimationController) -> Unit
 
+pub fn render_object_widget(key? : Key, type_id~ : Int32, Array[Widget], (BuildContext) -> &RenderObject, update? : (BuildContext, &RenderObject) -> Unit, unmount? : (&RenderObject) -> Unit) -> Widget
+
 pub fn repaint_boundary(key? : Key, Widget) -> Widget
 
 pub fn rich_text(key? : Key, Array[RichSpan], align? : @tycho_2d.TextAlign, max_lines? : Int32, ellipsis? : String, max_width? : Float) -> Widget
@@ -124,6 +130,10 @@ pub fn slider(key? : Key, Signal[Float], width? : Float) -> Widget
 
 pub fn stack(key? : Key, alignment? : Alignment, Array[Widget]) -> Widget
 
+pub fn stateful_widget(key? : Key, type_id~ : Int32, () -> &State) -> Widget
+
+pub fn stateless_widget(key? : Key, type_id~ : Int32, (BuildContext) -> Widget) -> Widget
+
 pub fn switch_toggle(key? : Key, Signal[Bool], label? : String, on_changed? : (Bool) -> Unit) -> Widget
 
 pub fn text(key? : Key, String, size? : Float, color? : @tycho_2d.Color, font? : @tycho_2d.FontFace, align? : @tycho_2d.TextAlign, max_lines? : Int32, ellipsis? : String) -> Widget
@@ -139,6 +149,10 @@ pub fn tick_implicit_animations(Double) -> Bool
 pub fn tooltip(key? : Key, String, Widget) -> Widget
 
 pub fn transform(key? : Key, @tycho_2d.Matrix3, Widget) -> Widget
+
+pub fn[T : StatefulWidget] widget_of_stateful(T) -> Widget
+
+pub fn[T : StatelessWidget] widget_of_stateless(T) -> Widget
 
 pub fn wrap(key? : Key, spacing? : Float, run_spacing? : Float, Array[Widget]) -> Widget
 
@@ -229,9 +243,12 @@ pub struct BuildContext {
   // private fields
 }
 pub fn BuildContext::colors(Self) -> ColorScheme
+pub fn BuildContext::depend_on_inherited(Self, TypeId) -> Unit
 pub fn BuildContext::element_id(Self) -> Int32
 pub fn BuildContext::theme(Self) -> ThemeData
 pub fn[T] BuildContext::track(Self, Signal[T]) -> Unit
+pub fn BuildContext::use_animation_controller(Self, initial? : Float, duration_sec? : Double, curve? : Curve) -> AnimationController
+pub fn BuildContext::use_effect(Self, (Self) -> () -> Unit) -> Connection
 
 #derive(Eq, @debug.Debug)
 pub(all) struct ColorScheme {
@@ -318,6 +335,14 @@ pub(all) struct ElementId {
   id : Int32
 }
 
+#derive(Eq, @debug.Debug)
+pub(all) enum ElementLifecycle {
+  Initial
+  Active
+  Inactive
+  Defunct
+}
+
 pub struct ElementNode {
   // private fields
 }
@@ -386,6 +411,23 @@ pub(all) struct GestureCallbacks {
 }
 pub fn GestureCallbacks::empty() -> Self
 
+pub struct GlobalKey {
+  // private fields
+}
+pub fn GlobalKey::id(Self) -> Int32
+pub fn GlobalKey::key(Self) -> Key
+pub fn GlobalKey::new() -> Self
+
+pub struct GlobalKeyRegistry {
+  // private fields
+}
+pub fn GlobalKeyRegistry::deactivate(Self, ElementNode) -> Unit
+pub fn GlobalKeyRegistry::lookup(Self, Int32) -> ElementNode?
+pub fn GlobalKeyRegistry::new() -> Self
+pub fn GlobalKeyRegistry::register(Self, Int32, ElementNode) -> Unit
+pub fn GlobalKeyRegistry::take_inactive(Self) -> Array[ElementNode]
+pub fn GlobalKeyRegistry::unregister(Self, Int32) -> Unit
+
 pub(all) struct HitTestEntry {
   node_id : Int32
   local_pos : @tycho_2d.Point
@@ -407,11 +449,14 @@ pub(all) enum IconKind {
   Warning
 }
 
-#derive(Eq, @debug.Debug)
+#derive(Eq, Hash, @debug.Debug)
 pub(all) enum Key {
   IntKey(Int32)
   StrKey(String)
+  GlobalKey(Int32)
 }
+pub fn Key::global_id(Self) -> Int32?
+pub fn Key::is_global(Self) -> Bool
 
 pub(all) struct KeyEvent {
   key : Int32
@@ -498,6 +543,22 @@ pub fn ReactiveRuntime::notify(Self, Int32) -> Unit
 pub fn ReactiveRuntime::set_mark_sink(Self, (Int32) -> Unit) -> Unit
 pub fn[R] ReactiveRuntime::untrack(Self, () -> R) -> R
 
+pub struct RenderBox {
+  // private fields
+}
+pub fn RenderBox::new() -> Self
+
+pub struct RenderChildren {
+  // private fields
+}
+pub fn RenderChildren::count(Self) -> Int32
+pub fn RenderChildren::hit_test_child(Self, Int32, @tycho_2d.Point, Array[HitTestEntry]) -> Bool
+pub fn RenderChildren::layout_child(Self, Int32, BoxConstraints) -> @tycho_2d.Size
+pub fn RenderChildren::offset_of(Self, Int32) -> @tycho_2d.Point
+pub fn RenderChildren::paint_child(Self, Int32, @tycho_2d.Canvas) -> Unit
+pub fn RenderChildren::set_offset(Self, Int32, @tycho_2d.Point) -> Unit
+pub fn RenderChildren::size_of(Self, Int32) -> @tycho_2d.Size
+
 pub struct RenderNode {
   // private fields
 }
@@ -522,6 +583,26 @@ pub(all) struct RouteEntry {
   name : String
   builder : (BuildContext) -> Widget
 }
+
+pub struct SchedulerBinding {
+  // private fields
+}
+pub fn SchedulerBinding::active_controller_count(Self) -> Int32
+pub fn SchedulerBinding::active_ticker_count(Self) -> Int32
+pub fn SchedulerBinding::add_post_frame_callback(Self, () -> Unit) -> Unit
+pub fn SchedulerBinding::attach_controller(Self, AnimationController) -> Unit
+pub fn SchedulerBinding::detach_controller(Self, AnimationController) -> Unit
+pub fn SchedulerBinding::flush_microtasks(Self) -> Unit
+pub fn SchedulerBinding::flush_post_frame(Self) -> Unit
+pub fn SchedulerBinding::frame_count(Self) -> Int64
+pub fn SchedulerBinding::has_active_animations(Self) -> Bool
+pub fn SchedulerBinding::has_pending_frame(Self) -> Bool
+pub fn SchedulerBinding::new() -> Self
+pub fn SchedulerBinding::register_ticker(Self, (Double) -> Bool) -> TickerId
+pub fn SchedulerBinding::schedule_frame(Self) -> Unit
+pub fn SchedulerBinding::schedule_microtask(Self, () -> Unit) -> Unit
+pub fn SchedulerBinding::tick_transient(Self, Double) -> Unit
+pub fn SchedulerBinding::unregister_ticker(Self, TickerId) -> Unit
 
 pub struct ScrollController {
   offset : Signal[Float]
@@ -578,6 +659,10 @@ pub struct SignalAttachment {
   // private fields
 }
 
+pub struct StateBase {
+  // private fields
+}
+
 pub struct TextController {
   text : Signal[String]
   cursor : Signal[Int32]
@@ -620,9 +705,21 @@ pub(all) struct ThemeData {
 pub fn ThemeData::dark(font? : @tycho_2d.FontFace) -> Self
 pub fn ThemeData::light(font? : @tycho_2d.FontFace) -> Self
 
+#derive(Eq, Hash)
+pub struct TickerId {
+  id : Int32
+}
+
+#derive(Eq, Hash, @debug.Debug)
+pub(all) struct TypeId {
+  id : Int32
+}
+
 pub struct UiTree {
   focus : FocusManager
   reactive : ReactiveRuntime
+  global_keys : GlobalKeyRegistry
+  scheduler : SchedulerBinding
   // private fields
 }
 pub fn UiTree::build_display_list(Self) -> @tycho_2d.DisplayList
@@ -631,6 +728,7 @@ pub fn UiTree::clear_text_focus_except(Self, TextController?) -> Unit
 pub fn UiTree::cycle_text_focus(Self, Bool) -> Unit
 pub fn UiTree::debug_paint_inspector(Self, @tycho_2d.Canvas) -> Unit
 pub fn UiTree::element_count(Self) -> Int32
+pub fn UiTree::finalize_tree(Self) -> Unit
 pub fn UiTree::flush_builds(Self) -> Unit
 pub fn UiTree::focused_text_controller(Self) -> TextController?
 pub fn UiTree::has_dirty(Self) -> Bool
@@ -646,6 +744,13 @@ pub fn UiTree::sync_list_viewports(Self) -> Bool
 
 pub struct Widget {
   // private fields
+}
+
+pub(all) enum WidgetCategory {
+  Component
+  Stateful
+  Inherited
+  RenderObject
 }
 
 pub struct WidgetTester {
@@ -667,3 +772,41 @@ pub fn WidgetTester::tap(Self, Float, Float) -> Unit
 // Type aliases
 
 // Traits
+pub trait RenderObject {
+  fn perform_layout(Self, BoxConstraints, RenderChildren) -> @tycho_2d.Size
+  fn paint(Self, @tycho_2d.Canvas, RenderChildren) -> Unit
+  fn hit_test(Self, @tycho_2d.Point, Array[HitTestEntry], RenderChildren) -> Bool
+}
+
+pub trait State {
+  fn init_state(Self, BuildContext) -> Unit
+  fn did_update_widget(Self, BuildContext, &WidgetImpl) -> Unit
+  fn did_change_dependencies(Self, BuildContext) -> Unit
+  fn build(Self, BuildContext) -> Widget
+  fn dispose(Self) -> Unit
+}
+
+pub trait StatefulWidget {
+  fn type_id(Self) -> TypeId
+  fn key(Self) -> Key?
+  fn create_state(Self) -> &State
+}
+
+pub trait StatelessWidget {
+  fn type_id(Self) -> TypeId
+  fn key(Self) -> Key?
+  fn build(Self, BuildContext) -> Widget
+}
+
+pub trait WidgetImpl {
+  fn type_id(Self) -> TypeId
+  fn key(Self) -> Key?
+  fn category(Self) -> WidgetCategory
+  fn build(Self, BuildContext) -> Widget
+  fn create_state(Self) -> &State?
+  fn update_should_notify(Self, &WidgetImpl) -> Bool
+  fn create_render_object(Self, BuildContext) -> &RenderObject?
+  fn update_render_object(Self, BuildContext, &RenderObject) -> Unit
+  fn did_unmount_render_object(Self, &RenderObject) -> Unit
+  fn render_children(Self) -> Array[Widget]
+}

@@ -1,13 +1,6 @@
 // Widget tree descriptors, Keys, BuildContext, Controllers, and declarative Widget constructors.
 
 ///|
-#derive(Eq, Debug)
-pub(all) enum Key {
-  IntKey(Int)
-  StrKey(String)
-}
-
-///|
 pub(all) struct ElementId {
   id : Int
 }
@@ -471,6 +464,8 @@ priv enum WidgetKind {
   ListViewBuilder(Int, Float, ScrollController, (BuildContext, Int) -> Widget)
   ScrollViewportNode(ScrollController, Axis, Widget)
   TextFieldNode(TextController, String, Float, Float) // ctrl, placeholder, width, font_size
+  // Open extension point: a user-defined widget driven by the WidgetImpl trait.
+  Custom(&WidgetImpl)
 }
 
 ///|
@@ -507,6 +502,7 @@ fn WidgetKind::tag(self : WidgetKind) -> Int {
     ListViewBuilder(_, _, _, _) => 23
     TextFieldNode(_, _, _, _) => 24
     ScrollViewportNode(_, _, _) => 25
+    Custom(wimpl) => 2000000 + wimpl.type_id().id
   }
 }
 

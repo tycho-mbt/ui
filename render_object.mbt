@@ -26,6 +26,8 @@ priv enum RenderKind {
   ListView(Int, Float, ScrollController)
   ScrollViewport(ScrollController, Axis)
   TextField(TextController, String, Float, Float, ThemeData)
+  // Open extension point: a user-defined render object (see render_core.mbt).
+  Custom(&RenderObject)
 }
 
 ///|
@@ -512,6 +514,8 @@ pub fn RenderNode::layout(self : RenderNode, constraints : BoxConstraints) -> @t
       }
       constraints.constrain(@t2d.Size::new(w, font_size + (20.0 : Float)))
     }
+    RenderKind::Custom(ro) =>
+      ro.perform_layout(constraints, RenderChildren::{ nodes: self.children })
   }
   self.size = sz
   sz
@@ -740,6 +744,11 @@ fn RenderNode::paint_subtree_layer(self : RenderNode) -> Layer {
       }
       Layer::Picture(c.finish())
     }
+    RenderKind::Custom(ro) => {
+      let c = @t2d.Canvas::new()
+      ro.paint(c, RenderChildren::{ nodes: self.children })
+      Layer::Picture(c.finish())
+    }
     _ => Layer::Container(self.paint_children_layers())
   }
 }
@@ -770,7 +779,9 @@ pub fn RenderNode::hit_test(
   }
   let mut child_hit = false
   let mut i = self.children.length() - 1
-  while i >= 0 {
+  // Custom render objects drive their own child hit-testing via the trait.
+  let skip_generic_children = self.kind is RenderKind::Custom(_)
+  while i >= 0 && !skip_generic_children {
     let ch = self.children[i]
     let child_local = mapped_pos.sub(ch.offset)
     if ch.hit_test(child_local, out) {
@@ -879,6 +890,8 @@ pub fn RenderNode::hit_test(
       true
     }
     RenderKind::Decorated(_) => child_hit || true
+    RenderKind::Custom(ro) =>
+      ro.hit_test(mapped_pos, out, RenderChildren::{ nodes: self.children })
     _ => child_hit
   }
 }
