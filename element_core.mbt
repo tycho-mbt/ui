@@ -18,16 +18,24 @@ priv trait HookValue {
   dispose_hook(Self) -> Unit
   as_animation(Self) -> AnimationController?
   as_effect(Self) -> Connection?
+  as_bool_signal(Self) -> Signal[Bool]?
+  as_float_signal(Self) -> Signal[Float]?
+  as_padding_anim(Self) -> PaddingAnimState?
+  as_container_anim(Self) -> ContainerAnimState?
 }
 
 ///|
 priv struct AnimationHook {
   ctrl : AnimationController
+  scheduler : SchedulerBinding?
 }
 
 ///|
-impl HookValue for AnimationHook with dispose_hook(_self) {
-  ()
+impl HookValue for AnimationHook with dispose_hook(self) {
+  match self.scheduler {
+    Some(s) => s.detach_controller(self.ctrl)
+    None => ()
+  }
 }
 
 ///|
@@ -37,6 +45,26 @@ impl HookValue for AnimationHook with as_animation(self) {
 
 ///|
 impl HookValue for AnimationHook with as_effect(_self) {
+  None
+}
+
+///|
+impl HookValue for AnimationHook with as_bool_signal(_self) {
+  None
+}
+
+///|
+impl HookValue for AnimationHook with as_float_signal(_self) {
+  None
+}
+
+///|
+impl HookValue for AnimationHook with as_padding_anim(_self) {
+  None
+}
+
+///|
+impl HookValue for AnimationHook with as_container_anim(_self) {
   None
 }
 
@@ -58,6 +86,106 @@ impl HookValue for EffectHook with as_animation(_self) {
 ///|
 impl HookValue for EffectHook with as_effect(self) {
   Some(self.conn)
+}
+
+///|
+impl HookValue for EffectHook with as_bool_signal(_self) {
+  None
+}
+
+///|
+impl HookValue for EffectHook with as_float_signal(_self) {
+  None
+}
+
+///|
+impl HookValue for EffectHook with as_padding_anim(_self) {
+  None
+}
+
+///|
+impl HookValue for EffectHook with as_container_anim(_self) {
+  None
+}
+
+///|
+priv struct BoolSignalHook {
+  sig : Signal[Bool]
+}
+
+///|
+impl HookValue for BoolSignalHook with dispose_hook(_self) {
+  ()
+}
+
+///|
+impl HookValue for BoolSignalHook with as_animation(_self) {
+  None
+}
+
+///|
+impl HookValue for BoolSignalHook with as_effect(_self) {
+  None
+}
+
+///|
+impl HookValue for BoolSignalHook with as_bool_signal(self) {
+  Some(self.sig)
+}
+
+///|
+impl HookValue for BoolSignalHook with as_float_signal(_self) {
+  None
+}
+
+///|
+impl HookValue for BoolSignalHook with as_padding_anim(_self) {
+  None
+}
+
+///|
+impl HookValue for BoolSignalHook with as_container_anim(_self) {
+  None
+}
+
+///|
+priv struct FloatSignalHook {
+  sig : Signal[Float]
+}
+
+///|
+impl HookValue for FloatSignalHook with dispose_hook(_self) {
+  ()
+}
+
+///|
+impl HookValue for FloatSignalHook with as_animation(_self) {
+  None
+}
+
+///|
+impl HookValue for FloatSignalHook with as_effect(_self) {
+  None
+}
+
+///|
+impl HookValue for FloatSignalHook with as_bool_signal(_self) {
+  None
+}
+
+///|
+impl HookValue for FloatSignalHook with as_float_signal(self) {
+  Some(self.sig)
+}
+
+///|
+impl HookValue for FloatSignalHook with as_padding_anim(_self) {
+  None
+}
+
+///|
+impl HookValue for FloatSignalHook with as_container_anim(_self) {
+  None
 }
 
 ///|
@@ -111,9 +239,13 @@ pub fn BuildContext::use_animation_controller(
           }
         None => {
           let ctrl = AnimationController::new(initial~, duration_sec~, curve~)
-          e.state_slots.push({ value: AnimationHook::{ ctrl } })
-          match self.tree {
-            Some(t) => t.scheduler.attach_controller(ctrl)
+          let sched = match self.tree {
+            Some(t) => Some(t.scheduler)
+            None => None
+          }
+          e.state_slots.push({ value: AnimationHook::{ ctrl, scheduler: sched } })
+          match sched {
+            Some(s) => s.attach_controller(ctrl)
             None => ()
           }
           ctrl
@@ -163,6 +295,258 @@ fn dispose_slots(e : ElementNode) -> Unit {
   }
   e.state_slots.clear()
   e.slot_cursor = 0
+}
+
+///|
+/// Element-managed Bool signal preserved across parent rebuilds (e.g. hover).
+/// This is the concrete-typed form of `use_signal` for the common Bool case.
+pub fn BuildContext::use_signal_bool(
+  self : BuildContext,
+  initial? : Bool = false,
+) -> Signal[Bool] {
+  let elem = match self.tree {
+    Some(t) => t.by_id.get(self.elem_id)
+    None => None
+  }
+  match elem {
+    None => Signal::new(initial)
+    Some(e) => {
+      let idx = e.next_slot()
+      match e.slot_at(idx) {
+        Some(slot) =>
+          match slot.value.as_bool_signal() {
+            Some(s) => s
+            None => {
+              let s = Signal::new(initial)
+              slot.value = BoolSignalHook::{ sig: s }
+              s
+            }
+          }
+        None => {
+          let s = Signal::new(initial)
+          e.state_slots.push({ value: BoolSignalHook::{ sig: s } })
+          s
+        }
+      }
+    }
+  }
+}
+
+///|
+/// Element-managed Float signal preserved across parent rebuilds.
+pub fn BuildContext::use_signal_float(
+  self : BuildContext,
+  initial? : Float = (0.0 : Float),
+) -> Signal[Float] {
+  let elem = match self.tree {
+    Some(t) => t.by_id.get(self.elem_id)
+    None => None
+  }
+  match elem {
+    None => Signal::new(initial)
+    Some(e) => {
+      let idx = e.next_slot()
+      match e.slot_at(idx) {
+        Some(slot) =>
+          match slot.value.as_float_signal() {
+            Some(s) => s
+            None => {
+              let s = Signal::new(initial)
+              slot.value = FloatSignalHook::{ sig: s }
+              s
+            }
+          }
+        None => {
+          let s = Signal::new(initial)
+          e.state_slots.push({ value: FloatSignalHook::{ sig: s } })
+          s
+        }
+      }
+    }
+  }
+}
+
+///|
+/// Persistent interpolation endpoints for animated_padding.
+pub(all) struct PaddingAnimState {
+  mut from_p : EdgeInsets
+  mut to_p : EdgeInsets
+}
+
+///|
+/// Persistent interpolation endpoints for animated_container.
+pub(all) struct ContainerAnimState {
+  mut from_w : Float?
+  mut to_w : Float?
+  mut from_h : Float?
+  mut to_h : Float?
+  mut from_c : @t2d.Color?
+  mut to_c : @t2d.Color?
+  mut from_r : Float
+  mut to_r : Float
+}
+
+///|
+priv struct PaddingAnimHook {
+  state : PaddingAnimState
+}
+
+///|
+impl HookValue for PaddingAnimHook with dispose_hook(_self) {
+  ()
+}
+
+///|
+impl HookValue for PaddingAnimHook with as_animation(_self) {
+  None
+}
+
+///|
+impl HookValue for PaddingAnimHook with as_effect(_self) {
+  None
+}
+
+///|
+impl HookValue for PaddingAnimHook with as_bool_signal(_self) {
+  None
+}
+
+///|
+impl HookValue for PaddingAnimHook with as_float_signal(_self) {
+  None
+}
+
+///|
+impl HookValue for PaddingAnimHook with as_padding_anim(self) {
+  Some(self.state)
+}
+
+///|
+impl HookValue for PaddingAnimHook with as_container_anim(_self) {
+  None
+}
+
+///|
+priv struct ContainerAnimHook {
+  state : ContainerAnimState
+}
+
+///|
+impl HookValue for ContainerAnimHook with dispose_hook(_self) {
+  ()
+}
+
+///|
+impl HookValue for ContainerAnimHook with as_animation(_self) {
+  None
+}
+
+///|
+impl HookValue for ContainerAnimHook with as_effect(_self) {
+  None
+}
+
+///|
+impl HookValue for ContainerAnimHook with as_bool_signal(_self) {
+  None
+}
+
+///|
+impl HookValue for ContainerAnimHook with as_float_signal(_self) {
+  None
+}
+
+///|
+impl HookValue for ContainerAnimHook with as_padding_anim(_self) {
+  None
+}
+
+///|
+impl HookValue for ContainerAnimHook with as_container_anim(self) {
+  Some(self.state)
+}
+
+///|
+/// Element-managed padding interpolation state (preserved across rebuilds).
+pub fn BuildContext::use_padding_anim(
+  self : BuildContext,
+  initial : EdgeInsets,
+) -> PaddingAnimState {
+  let elem = match self.tree {
+    Some(t) => t.by_id.get(self.elem_id)
+    None => None
+  }
+  match elem {
+    None => { from_p: initial, to_p: initial }
+    Some(e) => {
+      let idx = e.next_slot()
+      match e.slot_at(idx) {
+        Some(slot) =>
+          match slot.value.as_padding_anim() {
+            Some(s) => s
+            None => {
+              let s : PaddingAnimState = { from_p: initial, to_p: initial }
+              slot.value = PaddingAnimHook::{ state: s }
+              s
+            }
+          }
+        None => {
+          let s : PaddingAnimState = { from_p: initial, to_p: initial }
+          e.state_slots.push({ value: PaddingAnimHook::{ state: s } })
+          s
+        }
+      }
+    }
+  }
+}
+
+///|
+/// Element-managed container interpolation state (preserved across rebuilds).
+pub fn BuildContext::use_container_anim(
+  self : BuildContext,
+  width : Float?,
+  height : Float?,
+  color : @t2d.Color?,
+  radius : Float,
+) -> ContainerAnimState {
+  let elem = match self.tree {
+    Some(t) => t.by_id.get(self.elem_id)
+    None => None
+  }
+  let mk = fn() -> ContainerAnimState {
+    {
+      from_w: width,
+      to_w: width,
+      from_h: height,
+      to_h: height,
+      from_c: color,
+      to_c: color,
+      from_r: radius,
+      to_r: radius,
+    }
+  }
+  match elem {
+    None => mk()
+    Some(e) => {
+      let idx = e.next_slot()
+      match e.slot_at(idx) {
+        Some(slot) =>
+          match slot.value.as_container_anim() {
+            Some(s) => s
+            None => {
+              let s = mk()
+              slot.value = ContainerAnimHook::{ state: s }
+              s
+            }
+          }
+        None => {
+          let s = mk()
+          e.state_slots.push({ value: ContainerAnimHook::{ state: s } })
+          s
+        }
+      }
+    }
+  }
 }
 
 ///|

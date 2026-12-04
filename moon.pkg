@@ -1,6 +1,7 @@
 import {
   "laplaceliu/tycho/rhi" @rhi,
   "laplaceliu/tycho/plat" @plat,
+  "laplaceliu/tycho/app" @app,
   "laplaceliu/tycho_2d" @t2d,
   "laplaceliu/tycho_math" @tmath,
 }

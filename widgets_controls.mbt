@@ -57,8 +57,8 @@ pub fn filled_button(
   color? : @t2d.Color,
   pad? : EdgeInsets = EdgeInsets::symmetric(horizontal=(16.0 : Float), vertical=(10.0 : Float)),
 ) -> Widget {
-  let hovered = Signal::new(false)
   builder(key?=key, tag=303, fn(ctx) {
+    let hovered = ctx.use_signal_bool()
     let th = ctx.theme()
     let is_h = hovered.get(ctx)
     let base = match color { Some(c) => c; None => th.colors.primary }
@@ -88,8 +88,8 @@ pub fn outlined_button(
   on_pressed : () -> Unit,
   pad? : EdgeInsets = EdgeInsets::symmetric(horizontal=(16.0 : Float), vertical=(10.0 : Float)),
 ) -> Widget {
-  let hovered = Signal::new(false)
   builder(key?=key, tag=304, fn(ctx) {
+    let hovered = ctx.use_signal_bool()
     let th = ctx.theme()
     let is_h = hovered.get(ctx)
     let bg = if is_h { th.colors.surface_variant } else { th.colors.surface }
@@ -666,8 +666,8 @@ pub fn text_button(
   color? : @t2d.Color,
   pad? : EdgeInsets = EdgeInsets::symmetric(horizontal=(12.0 : Float), vertical=(8.0 : Float)),
 ) -> Widget {
-  let hovered = Signal::new(false)
   builder(key?=key, tag=314, fn(ctx) {
+    let hovered = ctx.use_signal_bool()
     let th = ctx.theme()
     let is_h = hovered.get(ctx)
     let fg = match color { Some(c) => c; None => th.colors.primary }
@@ -703,8 +703,8 @@ pub fn icon_button(
   size? : Float = (20.0 : Float),
   color? : @t2d.Color,
 ) -> Widget {
-  let hovered = Signal::new(false)
   builder(key?=key, tag=315, fn(ctx) {
+    let hovered = ctx.use_signal_bool()
     let th = ctx.theme()
     let is_h = hovered.get(ctx)
     let bg = if is_h { th.colors.surface_variant } else { @t2d.Color::transparent() }
@@ -794,14 +794,9 @@ pub fn animated_opacity(
   curve? : Curve = Curve::EaseInOut,
   child : Widget,
 ) -> Widget {
-  let ctrl = AnimationController::new(initial=target, duration_sec~, curve~)
-  register_implicit_controller(ctrl)
-  let prev = Ref(target)
   builder(key?=key, tag=317, fn(ctx) {
-    if prev.val != target {
-      prev.val = target
-      ctrl.animate_to(target)
-    }
+    let ctrl = ctx.use_animation_controller(initial=target, duration_sec~, curve~)
+    ctrl.animate_to(target)
     let cur_op = ctrl.value.get(ctx)
     opacity(cur_op, child)
   })
@@ -815,23 +810,21 @@ pub fn animated_padding(
   curve? : Curve = Curve::EaseInOut,
   child : Widget,
 ) -> Widget {
-  let ctrl = AnimationController::new(initial=(1.0 : Float), duration_sec~, curve~)
-  register_implicit_controller(ctrl)
-  let from_p = Ref(pad)
-  let to_p = Ref(pad)
   builder(key?=key, tag=318, fn(ctx) {
-    if to_p.val.left != pad.left ||
-      to_p.val.top != pad.top ||
-      to_p.val.right != pad.right ||
-      to_p.val.bottom != pad.bottom {
+    let ctrl = ctx.use_animation_controller(initial=(1.0 : Float), duration_sec~, curve~)
+    let st = ctx.use_padding_anim(pad)
+    if st.to_p.left != pad.left ||
+      st.to_p.top != pad.top ||
+      st.to_p.right != pad.right ||
+      st.to_p.bottom != pad.bottom {
       let cur_t = ctrl.value.peek()
-      from_p.val = lerp_edge_insets(from_p.val, to_p.val, cur_t)
-      to_p.val = pad
+      st.from_p = lerp_edge_insets(st.from_p, st.to_p, cur_t)
+      st.to_p = pad
       ctrl.value.set((0.0 : Float))
       ctrl.animate_to((1.0 : Float))
     }
     let t = ctrl.value.get(ctx)
-    padding(lerp_edge_insets(from_p.val, to_p.val, t), child)
+    padding(lerp_edge_insets(st.from_p, st.to_p, t), child)
   })
 }
 
@@ -847,57 +840,49 @@ pub fn animated_container(
   curve? : Curve = Curve::EaseInOut,
   child? : Widget,
 ) -> Widget {
-  let ctrl = AnimationController::new(initial=(1.0 : Float), duration_sec~, curve~)
-  register_implicit_controller(ctrl)
-  let from_w = Ref(width)
-  let to_w = Ref(width)
-  let from_h = Ref(height)
-  let to_h = Ref(height)
-  let from_c = Ref(color)
-  let to_c = Ref(color)
-  let from_r = Ref(radius)
-  let to_r = Ref(radius)
   builder(key?=key, tag=319, fn(ctx) {
-    let changed = to_w.val != width ||
-      to_h.val != height ||
-      to_c.val != color ||
-      to_r.val != radius
+    let ctrl = ctx.use_animation_controller(initial=(1.0 : Float), duration_sec~, curve~)
+    let st = ctx.use_container_anim(width, height, color, radius)
+    let changed = st.to_w != width ||
+      st.to_h != height ||
+      st.to_c != color ||
+      st.to_r != radius
     if changed {
       let cur_t = ctrl.value.peek()
-      from_w.val = match (from_w.val, to_w.val) {
+      st.from_w = match (st.from_w, st.to_w) {
         (Some(a), Some(b)) => Some(lerp_float(a, b, cur_t))
-        _ => to_w.val
+        _ => st.to_w
       }
-      from_h.val = match (from_h.val, to_h.val) {
+      st.from_h = match (st.from_h, st.to_h) {
         (Some(a), Some(b)) => Some(lerp_float(a, b, cur_t))
-        _ => to_h.val
+        _ => st.to_h
       }
-      from_c.val = match (from_c.val, to_c.val) {
+      st.from_c = match (st.from_c, st.to_c) {
         (Some(a), Some(b)) => Some(lerp_color(a, b, cur_t))
-        _ => to_c.val
+        _ => st.to_c
       }
-      from_r.val = lerp_float(from_r.val, to_r.val, cur_t)
-      to_w.val = width
-      to_h.val = height
-      to_c.val = color
-      to_r.val = radius
+      st.from_r = lerp_float(st.from_r, st.to_r, cur_t)
+      st.to_w = width
+      st.to_h = height
+      st.to_c = color
+      st.to_r = radius
       ctrl.value.set((0.0 : Float))
       ctrl.animate_to((1.0 : Float))
     }
     let t = ctrl.value.get(ctx)
-    let w_now = match (from_w.val, to_w.val) {
+    let w_now = match (st.from_w, st.to_w) {
       (Some(a), Some(b)) => Some(lerp_float(a, b, t))
-      _ => to_w.val
+      _ => st.to_w
     }
-    let h_now = match (from_h.val, to_h.val) {
+    let h_now = match (st.from_h, st.to_h) {
       (Some(a), Some(b)) => Some(lerp_float(a, b, t))
-      _ => to_h.val
+      _ => st.to_h
     }
-    let c_now = match (from_c.val, to_c.val) {
+    let c_now = match (st.from_c, st.to_c) {
       (Some(a), Some(b)) => Some(lerp_color(a, b, t))
-      _ => to_c.val
+      _ => st.to_c
     }
-    let r_now = lerp_float(from_r.val, to_r.val, t)
+    let r_now = lerp_float(st.from_r, st.to_r, t)
     container(
       width?=w_now,
       height?=h_now,
@@ -915,8 +900,8 @@ pub fn scrollbar(
   thickness? : Float = (8.0 : Float),
   child : Widget,
 ) -> Widget {
-  let hovered = Signal::new(false)
   builder(key?=key, tag=320, fn(ctx) {
+    let hovered = ctx.use_signal_bool()
     let th = ctx.theme()
     let off = controller.offset.get(ctx)
     let vp = @tmath.max_f((1.0 : Float), controller.viewport_extent)
@@ -1037,8 +1022,8 @@ pub fn tooltip(
   message : String,
   child : Widget,
 ) -> Widget {
-  let hovered = Signal::new(false)
   builder(key?=key, tag=322, fn(ctx) {
+    let hovered = ctx.use_signal_bool()
     let th = ctx.theme()
     let show = hovered.get(ctx)
     let base = mouse_region(
@@ -1199,7 +1184,6 @@ pub fn NavigatorController::new(
   initial_builder : (BuildContext) -> Widget,
 ) -> NavigatorController {
   let trans = AnimationController::new(initial=(1.0 : Float), duration_sec=0.22, curve=Curve::EaseOut)
-  register_implicit_controller(trans)
   { stack: Signal::new([{ name: initial_name, builder: initial_builder }]), transition: trans }
 }
 
@@ -1268,6 +1252,11 @@ pub fn navigator(
   controller : NavigatorController,
 ) -> Widget {
   builder(key?=key, tag=325, fn(ctx) {
+    // Drive the route transition from the owning tree's scheduler (no globals).
+    match ctx.tree {
+      Some(t) => t.scheduler.attach_controller(controller.transition)
+      None => ()
+    }
     let s = controller.stack.get(ctx)
     if s.length() == 0 {
       return sized_box()

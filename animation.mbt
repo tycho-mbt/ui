@@ -166,30 +166,23 @@ pub fn AnimationController::tick(self : AnimationController, dt_sec : Double) ->
 }
 
 ///|
-let g_implicit_controllers : Array[AnimationController] = []
-
-///|
-pub fn register_implicit_controller(ctrl : AnimationController) -> Unit {
-  g_implicit_controllers.push(ctrl)
+// Deprecated: implicit animation controllers are now owned by the element that
+// creates them (see BuildContext::use_animation_controller) and ticked by the
+// owning UiTree's SchedulerBinding. This global registry is retained only as a
+// source-compatible no-op shim and must not be used for new code.
+#deprecated("Use BuildContext::use_animation_controller; controllers are scheduler-owned")
+pub fn register_implicit_controller(_ctrl : AnimationController) -> Unit {
+  ()
 }
 
 ///|
-pub fn tick_implicit_animations(dt_sec : Double) -> Bool {
-  let mut any_active = false
-  for c in g_implicit_controllers {
-    if c.tick(dt_sec) {
-      any_active = true
-    }
-  }
-  any_active
+#deprecated("Animation ticking is owned by SchedulerBinding::tick_transient")
+pub fn tick_implicit_animations(_dt_sec : Double) -> Bool {
+  false
 }
 
 ///|
+#deprecated("Use SchedulerBinding::has_active_animations")
 pub fn has_active_implicit_animations() -> Bool {
-  for c in g_implicit_controllers {
-    if c.is_animating() {
-      return true
-    }
-  }
   false
 }

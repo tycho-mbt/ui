@@ -158,7 +158,10 @@ pub fn AppRunner::pump_frame(
   for c in self.controllers {
     let _ = c.tick(dt_sec)
   }
-  let _ = tick_implicit_animations(dt_sec)
+  // Phase 1: transient callbacks (tickers + element-managed controllers).
+  self.tree.scheduler.tick_transient(dt_sec)
+  // Phase 2: microtasks / reactive effect flush.
+  self.tree.scheduler.flush_microtasks()
   let t0 = @rhi.Swapchain::time()
   self.tree.flush_builds()
   let t1 = @rhi.Swapchain::time()
@@ -178,6 +181,8 @@ pub fn AppRunner::pump_frame(
     base_dl
   }
   let t3 = @rhi.Swapchain::time()
+  // Phase 6: post-frame callbacks and frame counter.
+  self.tree.scheduler.flush_post_frame()
   self.last_stats = {
     build_ms: (t1 - t0) * 1000.0,
     layout_ms: (t2 - t1) * 1000.0,
@@ -196,7 +201,7 @@ pub fn AppRunner::has_active_animations(self : AppRunner) -> Bool {
       return true
     }
   }
-  has_active_implicit_animations()
+  self.tree.scheduler.has_active_animations()
 }
 
 ///|
@@ -340,6 +345,144 @@ pub fn AppRunner::run_window(
 }
 
 ///|
+// Dispatch one platform event into the tree / gesture arena. Returns true when
+// the event requests quitting the window.
+fn AppRunner::handle_platform_event(
+  self : AppRunner,
+  ev : @plat.Event,
+  sc : @rhi.Swapchain,
+  inv_dpr : Float,
+) -> Bool {
+  match ev {
+    @plat.Event::CloseRequested => true
+    @plat.Event::KeyDown(k, mods) => {
+      if k == @plat.KeyCode::Escape {
+        if !self.tree.focus.dispatch_key(k.to_keysym(), mods.bits()) {
+          return true
+        }
+      } else {
+        let _ = route_key_to_text_ctrl(self.tree, k, mods, Some(sc))
+      }
+      false
+    }
+    @plat.Event::TextInput(txt) => {
+      match self.tree.focused_text_controller() {
+        Some(tc) => tc.insert_text(txt)
+        None => ()
+      }
+      false
+    }
+    @plat.Event::MouseMove(x, y) => {
+      let p = @t2d.Point::new(Float::from_int(x) * inv_dpr, Float::from_int(y) * inv_dpr)
+      self.arena.handle_move(0, p)
+      false
+    }
+    @plat.Event::MouseDown(_btn, x, y) => {
+      let p = @t2d.Point::new(Float::from_int(x) * inv_dpr, Float::from_int(y) * inv_dpr)
+      let hits = self.tree.hit_test(p)
+      self.tree.clear_text_focus_except(None)
+      self.arena.handle_down(0, p, hits)
+      false
+    }
+    @plat.Event::MouseUp(_btn, x, y) => {
+      let p = @t2d.Point::new(Float::from_int(x) * inv_dpr, Float::from_int(y) * inv_dpr)
+      let hits = self.tree.hit_test(p)
+      self.arena.handle_up(0, p, hits.length() > 0)
+      false
+    }
+    @plat.Event::MouseScroll(dx, dy) => {
+      let (mx, my) = sc.mouse_pos()
+      let cur = @t2d.Point::new(Float::from_double(mx) * inv_dpr, Float::from_double(my) * inv_dpr)
+      let hits = self.tree.hit_test(cur)
+      self.arena.handle_scroll(hits, Float::from_int(dx), Float::from_int(dy))
+      false
+    }
+    _ => false
+  }
+}
+
+///|
+/// Async cross-target run loop (Native + WebGPU/JS). Drives frames through
+/// `@app.next_frame`, which yields to the host event loop so the same application
+/// code runs unchanged on desktop and in the browser. The synchronous
+/// `run_window` remains available as a desktop convenience entry point.
+pub async fn AppRunner::run_async(
+  self : AppRunner,
+  sc : @rhi.Swapchain,
+  dirty_driven? : Bool = true,
+) -> Unit raise @rhi.RhiError {
+  let mut prev_t = @rhi.Swapchain::time()
+  let mut needs_render = true
+  let mut prev_w = sc.width()
+  let mut prev_h = sc.height()
+  let mut quit = false
+  while !quit {
+    let now_t = @rhi.Swapchain::time()
+    let dt = if now_t > prev_t { now_t - prev_t } else { 0.016 }
+    prev_t = now_t
+    match @app.next_frame(sc) {
+      None => break
+      Some(events) => {
+        let dpr = Float::from_double(sc.content_scale())
+        let inv_dpr = if dpr > (0.0 : Float) { (1.0 : Float) / dpr } else { (1.0 : Float) }
+        match self.tree.focused_text_controller() {
+          Some(tc) => {
+            let prev_vis = tc.blink_phase < 0.55
+            tc.blink_phase = (tc.blink_phase + dt) % 1.0
+            if (tc.blink_phase < 0.55) != prev_vis {
+              needs_render = true
+            }
+          }
+          None => ()
+        }
+        let (mx, my) = sc.mouse_pos()
+        let cur_pos = @t2d.Point::new(Float::from_double(mx) * inv_dpr, Float::from_double(my) * inv_dpr)
+        let hover_hits = self.tree.hit_test(cur_pos)
+        self.arena.update_hover(hover_hits)
+        sc.set_cursor_shape(self.arena.desired_cursor())
+        for ev in events {
+          needs_render = true
+          if self.handle_platform_event(ev, sc, inv_dpr) {
+            quit = true
+          }
+        }
+        let cur_w = sc.width()
+        let cur_h = sc.height()
+        if cur_w != prev_w || cur_h != prev_h {
+          prev_w = cur_w
+          prev_h = cur_h
+          needs_render = true
+        }
+        if !dirty_driven ||
+          needs_render ||
+          self.has_active_animations() ||
+          self.tree.has_pending_dirty() ||
+          self.tree.scheduler.has_pending_frame() {
+          let vw = Float::from_int(cur_w) * inv_dpr
+          let vh = Float::from_int(cur_h) * inv_dpr
+          let dl = self.pump_frame(vw, vh, dt_sec=dt)
+          let scaled_canvas = @t2d.Canvas::new()
+          if dpr != (1.0 : Float) && dpr > (0.0 : Float) {
+            scaled_canvas.scale(dpr, dpr)
+          }
+          scaled_canvas.draw_display_list(dl)
+          let g0 = @rhi.Swapchain::time()
+          self.renderer.render_swapchain(
+            sc,
+            scaled_canvas.finish(),
+            clear_color=self.clear_color,
+            dl_size=(cur_w, cur_h),
+          )
+          let g1 = @rhi.Swapchain::time()
+          self.last_gpu_ms = (g1 - g0) * 1000.0
+          needs_render = sc.width() != cur_w || sc.height() != cur_h
+        }
+      }
+    }
+  }
+}
+
+///|
 pub fn AppRunner::destroy(self : AppRunner) -> Unit {
   self.renderer.destroy()
 }
@@ -368,14 +511,21 @@ pub fn WidgetTester::new(
 }
 
 ///|
-pub fn WidgetTester::pump_frame(self : WidgetTester) -> @t2d.DisplayList {
+pub fn WidgetTester::pump_frame(
+  self : WidgetTester,
+  dt_sec? : Double = 0.016,
+) -> @t2d.DisplayList {
+  self.tree.scheduler.tick_transient(dt_sec)
+  self.tree.scheduler.flush_microtasks()
   self.tree.flush_builds()
   self.tree.layout_root(self.width, self.height)
   if self.tree.sync_list_viewports() {
     self.tree.flush_builds()
     self.tree.layout_root(self.width, self.height)
   }
-  self.tree.build_display_list()
+  let dl = self.tree.build_display_list()
+  self.tree.scheduler.flush_post_frame()
+  dl
 }
 
 ///|

@@ -427,6 +427,7 @@ fn UiTree::rebuild_element(self : UiTree, e : ElementNode) -> Unit {
   match e.widget.kind {
     Builder(_, build_fn) => {
       e.build_marks.clear()
+      e.slot_cursor = 0
       let ctx : BuildContext = { elem_id: e.id, theme_ref: e.theme, tree: Some(self), dep_sink: None }
       let built = build_fn(ctx)
       prune_signals(e)

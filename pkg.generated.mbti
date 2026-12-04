@@ -64,6 +64,7 @@ pub fn frosted_dialog(key? : Key, String, Widget, () -> Unit, width? : Float) ->
 
 pub fn gesture_detector(key? : Key, on_tap? : () -> Unit, on_drag_start? : (@tycho_2d.Point) -> Unit, on_drag_update? : (@tycho_2d.Point, @tycho_2d.Point) -> Unit, on_drag_end? : () -> Unit, on_scroll? : (Float, Float) -> Unit, Widget) -> Widget
 
+#deprecated
 pub fn has_active_implicit_animations() -> Bool
 
 pub fn icon(key? : Key, IconKind, size? : Float, color? : @tycho_2d.Color) -> Widget
@@ -110,6 +111,7 @@ pub fn progress_bar(key? : Key, Float, width? : Float, height? : Float, color? :
 
 pub fn[T : Eq] radio(key? : Key, T, Signal[T], label? : String, on_changed? : (T) -> Unit) -> Widget
 
+#deprecated
 pub fn register_implicit_controller(AnimationController) -> Unit
 
 pub fn render_object_widget(key? : Key, type_id~ : Int32, Array[Widget], (BuildContext) -> &RenderObject, update? : (BuildContext, &RenderObject) -> Unit, unmount? : (&RenderObject) -> Unit) -> Widget
@@ -144,6 +146,7 @@ pub fn text_field(key? : Key, TextController, placeholder? : String, width? : Fl
 
 pub fn theme_provider(key? : Key, ThemeData, Widget) -> Widget
 
+#deprecated
 pub fn tick_implicit_animations(Double) -> Bool
 
 pub fn tooltip(key? : Key, String, Widget) -> Widget
@@ -199,6 +202,7 @@ pub fn AppRunner::destroy(Self) -> Unit
 pub fn AppRunner::has_active_animations(Self) -> Bool
 pub fn AppRunner::new(@rhi.Device, Widget, theme? : ThemeData, clear_color? : @tycho_2d.Color) -> Self raise @rhi.RhiError
 pub fn AppRunner::pump_frame(Self, Float, Float, dt_sec? : Double) -> @tycho_2d.DisplayList
+pub async fn AppRunner::run_async(Self, @rhi.Swapchain, dirty_driven? : Bool) -> Unit raise @rhi.RhiError
 pub fn AppRunner::run_window(Self, String, Int32, Int32, dirty_driven? : Bool) -> Unit raise @rhi.RhiError
 pub fn AppRunner::set_inspector(Self, Bool) -> Unit
 pub fn AppRunner::stats(Self) -> FrameStats
@@ -248,7 +252,11 @@ pub fn BuildContext::element_id(Self) -> Int32
 pub fn BuildContext::theme(Self) -> ThemeData
 pub fn[T] BuildContext::track(Self, Signal[T]) -> Unit
 pub fn BuildContext::use_animation_controller(Self, initial? : Float, duration_sec? : Double, curve? : Curve) -> AnimationController
+pub fn BuildContext::use_container_anim(Self, Float?, Float?, @tycho_2d.Color?, Float) -> ContainerAnimState
 pub fn BuildContext::use_effect(Self, (Self) -> () -> Unit) -> Connection
+pub fn BuildContext::use_padding_anim(Self, EdgeInsets) -> PaddingAnimState
+pub fn BuildContext::use_signal_bool(Self, initial? : Bool) -> Signal[Bool]
+pub fn BuildContext::use_signal_float(Self, initial? : Float) -> Signal[Float]
 
 #derive(Eq, @debug.Debug)
 pub(all) struct ColorScheme {
@@ -278,6 +286,17 @@ pub struct Connection {
 }
 pub fn Connection::disconnect(Self) -> Unit
 pub fn Connection::is_active(Self) -> Bool
+
+pub(all) struct ContainerAnimState {
+  mut from_w : Float?
+  mut to_w : Float?
+  mut from_h : Float?
+  mut to_h : Float?
+  mut from_c : @tycho_2d.Color?
+  mut to_c : @tycho_2d.Color?
+  mut from_r : Float
+  mut to_r : Float
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) enum CrossAxisAlignment {
@@ -525,6 +544,11 @@ pub(all) struct OverlayEntry {
   builder : (BuildContext) -> Widget
 }
 
+pub(all) struct PaddingAnimState {
+  mut from_p : EdgeInsets
+  mut to_p : EdgeInsets
+}
+
 pub(all) enum PointerEvent {
   Down(Int32, @tycho_2d.Point, Int32)
   Move(Int32, @tycho_2d.Point)
@@ -762,7 +786,7 @@ pub struct WidgetTester {
 pub fn WidgetTester::element_count(Self) -> Int32
 pub fn WidgetTester::move_mouse(Self, Float, Float) -> Unit
 pub fn WidgetTester::new(Widget, width? : Float, height? : Float, theme? : ThemeData) -> Self
-pub fn WidgetTester::pump_frame(Self) -> @tycho_2d.DisplayList
+pub fn WidgetTester::pump_frame(Self, dt_sec? : Double) -> @tycho_2d.DisplayList
 pub fn WidgetTester::render_to_texture(Self, @tycho_2d.Renderer2D, @rhi.Texture, clear_color? : @tycho_2d.Color) -> Unit raise @rhi.RhiError
 pub fn WidgetTester::scroll(Self, Float, Float, Float, Float) -> Unit
 pub fn WidgetTester::send_key(Self, @plat.KeyCode, shift? : Bool, ctrl? : Bool) -> Unit
